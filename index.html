@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<title>MAKER® — 张清 · 职业形象转盘</title>
-<meta name="description" content="张清：11 年软件开发，6 个职业阶段。拖动转盘，点击人物查看每个阶段的档案收据。">
-<link rel="stylesheet" href="styles.css?v=7">
+<title>MAKER® — 张清 · 综合档案与作品工坊</title>
+<meta name="description" content="张清：11 年软件开发、视觉与交互创作者。职业档案转盘、3D 视觉、游戏、小工具、文章与播客索引。">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body class="mode-ring">
+<div class="paper-grain" aria-hidden="true"></div>
+
 <div class="screen" id="screen">
   <!-- 舞台地面虚线刻度环（随转盘角度旋转） -->
   <div class="stage-ring-guide" id="ringGuide" aria-hidden="true">
@@ -23,7 +25,7 @@
 
   <div id="stage" aria-label="职业形象转盘，拖动旋转，点击正面人物查看档案"></div>
 
-  <!-- 顶栏：实时时钟 + 信号 / LOGO / 档案总账单 -->
+  <!-- 顶栏：极简三段式对称（高信噪比重构） -->
   <header class="topbar">
     <div class="tb-left">
       <span id="clock">--:--</span>
@@ -32,14 +34,8 @@
     </div>
     <div class="tb-logo">MAKER<sup>®</sup></div>
     <div class="tb-right">
-      <div class="batt-wrap" aria-hidden="true">
-        <span class="batt"><i></i></span><span>11&nbsp;YRS</span>
-      </div>
-      <a class="bag-btn tool-link" href="tools/md-workbench.html">TOOLS&nbsp;↗</a>
-      <a class="bag-btn tool-link" href="tools/article-extractor.html">文章提取&nbsp;↗</a>
-      <a class="bag-btn tool-link" href="https://zqingdut.github.io/vivid-vellum/" target="_blank" rel="noopener">手绘过程&nbsp;↗</a>
-      <a class="bag-btn tool-link" href="https://fish.01ai.fun/" target="_blank" rel="noopener">壁纸&nbsp;↗</a>
-      <button class="bag-btn" id="archiveBtn" type="button" aria-label="打开生涯总账单">ARCHIVE&nbsp;(0/6)</button>
+      <a class="nav-pill" href="#hub-index" id="jumpIndexBtn">INDEX</a>
+      <button class="nav-pill archive-pill" id="archiveBtn" type="button" aria-label="打开生涯总账单">ARCHIVE&nbsp;(0/6)</button>
     </div>
   </header>
 
@@ -72,16 +68,23 @@
     <aside class="master-receipt" id="masterReceipt" aria-label="生涯总账单"></aside>
   </div>
 
-  <!-- 底部信息条 -->
+  <!-- 底部信息条 + 向下探索索引引导 -->
   <div class="bottombar">
     <div class="meta">
       <div class="meta-row">
         <span class="cnt-clip"><span class="cnt-num" id="cntNum">01</span></span><span>&nbsp;/&nbsp;06</span>
+        <span class="focal-dot" aria-hidden="true"></span>
         <button class="play-btn" id="playBtn" type="button" aria-label="播放 / 暂停"></button>
       </div>
       <div class="look-name" id="lookName">CAMPUS</div>
       <div class="look-sub" id="lookSub">校园 · 2012–2016</div>
     </div>
+
+    <a href="#hub-index" class="scroll-cue" aria-label="向下查看作品与内容索引">
+      <span>SCROLL TO INDEX</span>
+      <span class="scroll-arrow" aria-hidden="true">↓</span>
+    </a>
+
     <div class="chips" id="chips"></div>
     <div class="shop-block">
       <span>VIEW ARCHIVE</span>
@@ -92,12 +95,75 @@
   <div id="cursor" aria-hidden="true">DRAG</div>
 </div>
 
+<!-- ============ 第二屏：综合作品、文章与播客策展索引（Hub-and-Spoke） ============ -->
+<section class="hub-index" id="hub-index" aria-label="综合作品与内容档案">
+  <div class="hub-bar">
+    <nav class="hub-tabs" id="hubTabs" role="tablist" aria-label="内容分类筛选">
+      <button class="hub-tab active" data-cat="all" type="button" role="tab" aria-selected="true">ALL</button>
+      <button class="hub-tab" data-cat="visual" type="button" role="tab" aria-selected="false">3D &amp; VISUAL</button>
+      <button class="hub-tab" data-cat="game" type="button" role="tab" aria-selected="false">GAMES</button>
+      <button class="hub-tab" data-cat="tool" type="button" role="tab" aria-selected="false">TOOLS</button>
+      <button class="hub-tab" data-cat="article" type="button" role="tab" aria-selected="false">ARTICLES</button>
+      <button class="hub-tab" data-cat="podcast" type="button" role="tab" aria-selected="false">PODCAST</button>
+    </nav>
+    <div class="hub-bar-meta">
+      <span class="hub-count" id="hubCount">08 WORKS · 03 ESSAYS</span>
+      <a href="#screen" class="hub-top-link">TOP ↑</a>
+    </div>
+  </div>
+
+  <!-- 非对称瑞士编辑网格：左深色精选 + 中卫星作品矩阵 + 右文章与热敏播客条 -->
+  <div class="hub-grid" id="hubGrid">
+    <div class="hub-col hub-col-lead" id="hubLead"></div>
+    <div class="hub-col hub-col-works" id="hubWorks"></div>
+    <aside class="hub-col hub-col-editorial" id="hubEditorial">
+      <div class="editorial-block" id="essaysBlock">
+        <div class="col-kicker">ESSAYS &amp; NOTES</div>
+        <div class="essay-list" id="essayList"></div>
+      </div>
+
+      <!-- 热敏小票式迷你播客播放条（与 Maker 档案小票形成视觉呼应） -->
+      <div class="podcast-receipt" id="podcastPlayer" aria-label="播客迷你播放器">
+        <div class="pod-top">
+          <span class="pod-ep" id="podEp">EP.04</span>
+          <span class="pod-dot" id="podDot" aria-hidden="true"></span>
+          <span class="pod-time" id="podTime">00:00 / 12:34</span>
+        </div>
+        <div class="pod-title" id="podTitle">从图形渲染到独立创作者的下半场</div>
+        <div class="pod-controls">
+          <button class="pod-nav-btn" id="podPrev" type="button" aria-label="上一期">‹</button>
+          <div class="pod-wave" id="podWave" role="slider" aria-label="播放进度" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="28"></div>
+          <button class="pod-play-btn" id="podPlay" type="button" aria-label="播放或暂停播客">▶</button>
+          <button class="pod-nav-btn" id="podNext" type="button" aria-label="下一期">›</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- 文章阅读抽屉（极简纸质阅读态） -->
+<div class="reader-backdrop" id="readerBackdrop" aria-hidden="true">
+  <article class="reader-sheet" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
+    <div class="reader-head">
+      <span class="reader-meta" id="readerMeta">ESSAY · OCT 24</span>
+      <button class="reader-close" id="readerClose" type="button" aria-label="关闭阅读">✕</button>
+    </div>
+    <h2 class="reader-title" id="readerTitle">标题</h2>
+    <div class="reader-body" id="readerBody"></div>
+    <div class="reader-foot">
+      <span>PUBLISHED ON 01AI.FUN · ARCHIVAL NOTE</span>
+      <a class="reader-ext" id="readerExt" href="#" target="_blank" rel="noopener">查看全文 ↗</a>
+    </div>
+  </article>
+</div>
+
 <footer class="foot">
-  © 2026 张清 · MAKER — 内容基于个人经历记录整理 ·
-  <a href="https://github.com/zqingdut">GitHub zqingdut</a> ·
+  © 2026 张清 · MAKER® — 01ai.fun 综合档案与作品工坊 ·
+  <a href="https://github.com/zqingdut" target="_blank" rel="noopener">GitHub zqingdut</a> ·
   公众号 重构下半场
 </footer>
 
 <script src="main.js?v=8"></script>
+<script src="hub.js?v=1"></script>
 </body>
 </html>
