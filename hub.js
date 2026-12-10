@@ -13,7 +13,7 @@
       cat: 'visual',
       catLabel: '3D & VISUAL',
       featured: true,
-      url: 'https://01ai.fun/sites/atelier_guzi/',
+      url: 'https://bestpfp.com/sites/atelier_guzi/',
       year: '2026.12',
       svg: 'crystal'
     },
@@ -25,7 +25,7 @@
       meta: 'VECTOR & BRUSH STUDIO',
       cat: 'visual',
       catLabel: '3D & VISUAL',
-      url: 'https://01ai.fun/sites/vivid-vellum/',
+      url: 'https://bestpfp.com/sites/vivid-vellum/',
       year: '2026.11',
       svg: 'curve'
     },
@@ -37,7 +37,7 @@
       meta: 'RETRO WEB GAME // 1995 ARCHIVE',
       cat: 'game',
       catLabel: 'GAMES',
-      url: 'https://01ai.fun/sites/road_rash_95/',
+      url: 'https://bestpfp.com/sites/road_rash_95/',
       year: '2026.11',
       svg: 'road'
     },
@@ -49,7 +49,7 @@
       meta: 'CURATED WALLPAPER ARCHIVE // FISH.01AI.FUN',
       cat: 'visual',
       catLabel: '3D & VISUAL',
-      url: 'https://fish.01ai.fun/',
+      url: 'https://fish.bestpfp.com/',
       year: '2026.11',
       svg: 'frame'
     },
@@ -61,7 +61,7 @@
       meta: 'INTERACTIVE HOROLOGY // WEB CANVAS',
       cat: 'visual',
       catLabel: '3D & VISUAL',
-      url: 'https://01ai.fun/sites/cangyuan_gubiao/',
+      url: 'https://bestpfp.com/sites/cangyuan_gubiao/',
       year: '2026.12',
       svg: 'dial'
     },
@@ -73,7 +73,7 @@
       meta: 'HTML5 MATCH-3 PROTOTYPE',
       cat: 'game',
       catLabel: 'GAMES',
-      url: 'https://01ai.fun/sites/sanxiao-hero/',
+      url: 'https://bestpfp.com/sites/sanxiao-hero/',
       year: '2026.12',
       svg: 'grid'
     },
@@ -100,6 +100,18 @@
       url: 'tools/article-extractor.html',
       year: '2026.11',
       svg: 'scan'
+    },
+    {
+      id: 'holo-parallax-card',
+      num: '09',
+      title: '9:16 2.5D 全息视差卡',
+      subtitle: '四层景深视差卡片预览与 WebM/MP4 录制器',
+      meta: 'THREE.JS 2.5D PARALLAX // GAME & INTERACTIVE',
+      cat: 'game',
+      catLabel: 'GAMES',
+      url: 'game/9_16_2_5d.html',
+      year: '2026.12',
+      svg: 'frame'
     }
   ];
 
@@ -114,7 +126,7 @@
       paragraphs: [
         '我们在刷网页或做个人作品集时，最容易陷入的误区是把所有信息用同等权重铺满屏幕。视觉神经系统在面对过多高对比边框和霓虹渐变时，会迅速触发重复抑制，也就是俗称的“审美疲劳”。',
         '好的个人主页更像一座安静的策展陈列馆：首屏只放一个最具记忆点的锚点，其余作品以统一的编号与留白秩序排布在第二屏。当宏观结构的解码成本降到最低，微观处的纸张颗粒、光学折光和弹簧阻尼才真正能被看见。',
-        '这也是 01ai.fun 采用「主站策展台 + 卫星微应用」架构的原因——让主站保持极简与恒定，把实验性留给每一个独立的 `/sites/` 作品。'
+        '这也是 bestpfp.com 采用「主站策展台 + 卫星微应用」架构的原因——让主站保持极简与恒定，把实验性留给每一个独立的 `/sites/` 作品。'
       ],
       url: 'https://github.com/zqingdut'
     },
@@ -129,7 +141,7 @@
         '想在移动端浏览器里做出真实“谷子”的质感，核心不在于堆多边形，而在于还原光线穿过 12mm 厚亚克力时的折射视差、云母微粒的法线翻转，以及浅色底纸防过曝的能量守恒。',
         '通过端侧 Canvas 实时解算人物保护通道与烫金高光掩码，再加上一层阻尼弹簧驱动的油面惯性晃动，即便不依赖任何后端服务，也能让用户上传的任意壁纸立刻拥有实物把玩的触感。'
       ],
-      url: 'https://01ai.fun/sites/atelier_guzi/'
+      url: 'https://bestpfp.com/sites/atelier_guzi/'
     },
     {
       id: 'essay-03',

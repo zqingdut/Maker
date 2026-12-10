@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>9:16 2.5D 全息视差卡片预览与录制器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --gold: #e9cf72;
+      --gold-glow: rgba(233, 207, 114, 0.35);
+      --panel-bg: rgba(18, 20, 26, 0.84);
+      --panel-border: rgba(255, 255, 255, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0d12;
+      color: #f3f4f6;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Glassmorphism surfaces */
+    .glass-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .glass-btn {
+      background: rgba(28, 31, 40, 0.8);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .glass-btn:hover {
+      background: rgba(44, 49, 62, 0.92);
+      border-color: rgba(255, 255, 255, 0.22);
+      transform: translateY(-1px);
+    }
+
+    .glass-btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    .glass-btn.active {
+      background: rgba(233, 207, 114, 0.17);
+      border-color: rgba(233, 207, 114, 0.58);
+      color: var(--gold);
+      box-shadow: 0 0 18px rgba(233, 207, 114, 0.18);
+    }
+
+    .glass-btn.recording {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(248, 113, 113, 0.72);
+      color: #fca5a5;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.28);
+    }
+
+    /* Custom Chinese Hover Tooltips (data-tip) */
+    [data-tip] {
+      position: relative;
+    }
+
+    [data-tip]::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      background: rgba(12, 14, 20, 0.96);
+      color: #f8fafc;
+      border: 1px solid rgba(233, 207, 114, 0.38);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.4;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 80;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    [data-tip].tip-bottom::after {
+      bottom: auto;
+      top: calc(100% + 10px);
+      transform: translateX(-50%) translateY(-4px);
+    }
+
+    [data-tip].tip-right::after {
+      left: auto;
+      right: 0;
+      transform: translateY(4px);
+    }
+
+    [data-tip].tip-bottom.tip-right::after {
+      transform: translateY(-4px);
+    }
+
+    [data-tip]:hover::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    [data-tip].tip-right:hover::after {
+      transform: translateY(0);
+    }
+
+    @media (hover: none) {
+      [data-tip]::after {
+        display: none;
+      }
+    }
+
+    /* Custom Range Sliders */
+    .slider-wrap {
+      position: relative;
+      height: 22px;
+      display: flex;
+      align-items: center;
+    }
+
+    .slider-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .slider-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: var(--gold);
+      border-radius: 999px;
+      pointer-events: none;
+      box-shadow: 0 0 10px var(--gold-glow);
+    }
+
+    .slider-center-tick {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 2px;
+      height: 10px;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.35);
+      border-radius: 1px;
+      pointer-events: none;
+    }
+
+    input[type="range"].holo-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 22px;
+      background: transparent;
+      position: relative;
+      z-index: 2;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    input[type="range"].holo-slider:focus {
+      outline: none;
+    }
+
+    input[type="range"].holo-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fffbeb;
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 10px rgba(233, 207, 114, 0.6), 0 2px 6px rgba(0, 0, 0, 0.5);
+      transition: transform 0.14s ease;
+    }
+
+    input[type="range"].holo-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    input[type="range"].holo-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fffbeb;
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 10px rgba(233, 207, 114, 0.6), 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Drawer & transitions */
+    #layers-drawer {
+      transform: translateX(106%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #layers-drawer.open {
+      transform: translateX(0);
+    }
+
+    #bottom-controls {
+      transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #bottom-controls.hidden-ui {
+      opacity: 0;
+      transform: translate(-50%, 28px);
+      pointer-events: none;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+    }
+
+    .drop-active {
+      border-color: var(--gold) !important;
+      background: rgba(233, 207, 114, 0.12) !important;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .rec-dot {
+      animation: pulseDot 1s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-Viewport Three.js WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Top HUD Bar (Excluded from exported video) -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Title Badge & Recording Indicator -->
+    <div class="flex items-center gap-2 pointer-events-auto shrink-0">
+      <div class="glass-panel px-3 py-1.5 rounded-full flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-[#e9cf72] shadow-[0_0_8px_#e9cf72]"></span>
+        <span class="text-xs font-semibold tracking-wide text-white">9:16 视差卡</span>
+      </div>
+      <div id="rec-indicator" class="hidden glass-panel border-red-500/50 bg-red-950/70 px-3 py-1.5 rounded-full flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-red-500 rec-dot"></span>
+        <span id="rec-timer" class="text-xs font-mono font-semibold text-red-200">录制中 00:00</span>
+      </div>
+    </div>
+
+    <!-- Center: Active 4-Card Batch Selector Bar -->
+    <div id="batch-hud" class="pointer-events-auto glass-panel rounded-2xl px-2.5 py-1.5 hidden md:flex items-center gap-2 max-w-[540px]">
+      <button id="btn-batch-prev" data-tip="切换到上一批（4张）卡片" title="切换到上一批（4张）卡片"
+        class="tip-bottom glass-btn w-7 h-7 rounded-lg flex items-center justify-center text-gray-300 shrink-0 disabled:opacity-30">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+
+      <div class="flex flex-col items-center min-w-0">
+        <div id="batch-info-text" class="text-[10px] text-gray-400 font-medium mb-1 whitespace-nowrap">
+          第 1/1 批 · 每次加载 4 张
+        </div>
+        <div id="batch-pills" class="flex items-center gap-1.5"></div>
+      </div>
+
+      <button id="btn-batch-next" data-tip="切换到下一批（4张）卡片" title="切换到下一批（4张）卡片"
+        class="tip-bottom glass-btn w-7 h-7 rounded-lg flex items-center justify-center text-gray-300 shrink-0 disabled:opacity-30">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+    </div>
+
+    <!-- Right: Drawer & Hide UI Buttons -->
+    <div class="flex items-center gap-2 pointer-events-auto shrink-0">
+      <button id="btn-toggle-drawer"
+        data-tip="打开批量导入、图层管理与录制分辨率设置" title="批量导入 / 图层管理"
+        class="tip-bottom tip-right glass-btn px-3 py-2 rounded-full flex items-center gap-1.5 text-xs font-medium text-gray-100">
+        <svg class="w-4 h-4 text-[#e9cf72]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+          <polyline points="2 17 12 22 22 17"></polyline>
+          <polyline points="2 12 12 17 22 12"></polyline>
+        </svg>
+        <span class="hidden sm:inline">批量导入 / 图层管理</span>
+      </button>
+
+      <button id="btn-toggle-ui"
+        data-tip="隐藏或显示底部控制栏（方便纯净预览）" title="隐藏 / 显示控制栏"
+        class="tip-bottom tip-right glass-btn w-9 h-9 rounded-full flex items-center justify-center text-gray-200">
+        <svg id="icon-eye-open" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <svg id="icon-eye-closed" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Batch Bar (visible on small screens) -->
+  <div id="mobile-batch-bar" class="fixed top-14 left-1/2 -translate-x-1/2 z-20 md:hidden glass-panel rounded-full px-3 py-1 flex items-center gap-2">
+    <span id="mobile-batch-text" class="text-[11px] text-gray-300 font-medium whitespace-nowrap">卡片 1/4 · 第 1/1 批</span>
+  </div>
+
+  <!-- Bottom Floating Glassmorphism Control Dock -->
+  <section id="bottom-controls"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-1.5rem)] max-w-[680px] glass-panel rounded-2xl p-3.5 sm:p-4">
+
+    <!-- 3 Sliders Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-5 gap-y-2.5 mb-3.5">
+      <!-- 1. Depth Slider -->
+      <div data-tip="调节四层画面的前后视差纵深距离" title="调节四层画面的前后视差纵深距离">
+        <div class="flex items-center justify-between text-xs mb-1">
+          <span class="text-gray-300 font-medium">景深强度</span>
+          <span id="depth-readout" class="font-mono text-[#e9cf72] font-semibold">+1.50x</span>
+        </div>
+        <div class="slider-wrap">
+          <div class="slider-track"><div id="depth-fill" class="slider-fill"></div></div>
+          <div class="slider-center-tick"></div>
+          <input id="slider-depth" type="range" min="-3" max="3" step="0.05" value="1.50" class="holo-slider" />
+        </div>
+      </div>
+
+      <!-- 2. Contour Glow Slider -->
+      <div data-tip="调节卡片外框全息轮廓光亮度" title="调节卡片外框全息轮廓光亮度">
+        <div class="flex items-center justify-between text-xs mb-1">
+          <span class="text-gray-300 font-medium">边缘流光</span>
+          <span id="glow-readout" class="font-mono text-[#e9cf72] font-semibold">0.22</span>
+        </div>
+        <div class="slider-wrap">
+          <div class="slider-track"><div id="glow-fill" class="slider-fill"></div></div>
+          <input id="slider-glow" type="range" min="0" max="1" step="0.01" value="0.22" class="holo-slider" />
+        </div>
+      </div>
+
+      <!-- 3. Contrast Slider -->
+      <div data-tip="调节卡片画面的明暗对比度（录制时同步生效）" title="调节卡片画面的明暗对比度（录制时同步生效）">
+        <div class="flex items-center justify-between text-xs mb-1">
+          <span class="text-gray-300 font-medium">画面对比度</span>
+          <span id="contrast-readout" class="font-mono text-[#e9cf72] font-semibold">1.00x</span>
+        </div>
+        <div class="slider-wrap">
+          <div class="slider-track"><div id="contrast-fill" class="slider-fill"></div></div>
+          <div class="slider-center-tick" style="left: 33.33%;"></div>
+          <input id="slider-contrast" type="range" min="0.5" max="2.0" step="0.02" value="1.00" class="holo-slider" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Buttons Row -->
+    <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+      <button id="btn-prev-card"
+        data-tip="切换到上一张视差卡片" title="切换到上一张视差卡片"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center gap-1">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        <span>上一张</span>
+      </button>
+
+      <button id="btn-next-card"
+        data-tip="切换到下一张视差卡片" title="切换到下一张视差卡片"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center gap-1">
+        <span>下一张</span>
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+
+      <button id="btn-autoplay"
+        data-tip="自动演示当前卡片视差效果并在结束后切换下一张卡片" title="自动轮播卡片"
+        class="glass-btn rounded-xl py-2 px-3 text-xs font-medium text-gray-200 flex items-center gap-1.5">
+        <svg id="icon-play" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        <svg id="icon-pause" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        <span id="label-autoplay">自动轮播</span>
+      </button>
+
+      <button id="btn-motion"
+        data-tip="开启自动 8 字摇摆演示（移动端支持陀螺仪感应）" title="摇摆演示 / 陀螺仪"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"></path><path d="M3 12h18"></path></svg>
+        <span id="label-motion">摇摆演示</span>
+      </button>
+
+      <button id="btn-cinema"
+        data-tip="切换满屏电影推拉运镜模式（Dolly Z 呼吸推拉 + 视差平移）" title="电影运镜模式"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"></rect><circle cx="12" cy="12" r="3"></circle></svg>
+        <span id="label-cinema">电影运镜</span>
+      </button>
+
+      <button id="btn-flip"
+        data-tip="翻转查看 3D 金属卡背（双击卡片也可翻转）" title="翻转卡背"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 16h5v5"></path></svg>
+        <span>翻转卡背</span>
+      </button>
+
+      <button id="btn-recenter"
+        data-tip="将卡片角度和翻转状态平滑归位至正中" title="归位重置"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center gap-1">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4m0 12v4M2 12h4m12 0h4"></path></svg>
+        <span>归位重置</span>
+      </button>
+
+      <button id="btn-record"
+        data-tip="录制纯净 9:16 竖屏卡片视频并导出下载（不含界面按钮）" title="开始录制 / 停止导出"
+        class="glass-btn rounded-xl py-2 px-3 text-xs font-medium text-gray-100 flex items-center gap-1.5">
+        <span id="rec-btn-dot" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+        <span id="label-record">开始录制</span>
+      </button>
+
+      <button id="btn-record-loop"
+        data-tip="精确录制当前卡片 1 个完整无缝循环周期并自动导出" title="录无缝单卡"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-emerald-300 border-emerald-400/35 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+        <span>无缝单卡</span>
+      </button>
+
+      <button id="btn-record-batch"
+        data-tip="自动从本批第 1 张录到第 4 张，播放完毕后自动停止并导出视频" title="一键录整轮"
+        class="glass-btn rounded-xl py-2 px-3 text-xs font-medium text-[#e9cf72] border-[#e9cf72]/35 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+        <span>一键录整轮</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Right-Side Drawer: Batch Import, Settings & Layer Management -->
+  <aside id="layers-drawer"
+    class="fixed top-3 right-3 bottom-3 z-40 w-[calc(100%-1.5rem)] max-w-[380px] glass-panel rounded-2xl flex flex-col overflow-hidden">
+    <div class="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
+      <div>
+        <h2 class="text-sm font-semibold text-white">批量导入与图层管理</h2>
+        <p class="text-[11px] text-gray-400 mt-0.5">每次仅加载 4 张卡片至显存 · 自动释放旧批次</p>
+      </div>
+      <button id="btn-close-drawer" title="关闭面板"
+        class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-5">
+      <!-- Section 1: Batch Image Import -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-[#e9cf72] tracking-wide">1. 批量导入卡组</h3>
+          <span id="deck-total-badge" class="text-[11px] text-gray-400">共 4 张卡片</span>
+        </div>
+
+        <div id="drop-zone"
+          class="border border-dashed border-white/20 rounded-xl p-4 text-center cursor-pointer hover:border-[#e9cf72]/60 hover:bg-white/[0.03] transition">
+          <input id="file-input-batch" type="file" accept="image/png,image/webp,image/jpeg" multiple class="hidden" />
+          <svg class="w-7 h-7 mx-auto text-[#e9cf72] mb-1.5 opacity-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <p class="text-xs font-medium text-gray-200">点击或拖入批量图片（支持一次导入多张）</p>
+          <p class="text-[11px] text-gray-500 mt-1">按文件名自然排序，每 N 张自动编为一张视差卡</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between">
+            <span class="text-[11px] text-gray-300">每卡图层数</span>
+            <select id="select-layers-per-card" class="bg-transparent text-xs font-semibold text-[#e9cf72] focus:outline-none cursor-pointer">
+              <option value="2" class="bg-[#16181f]">2 层</option>
+              <option value="3" class="bg-[#16181f]">3 层</option>
+              <option value="4" selected class="bg-[#16181f]">4 层</option>
+              <option value="5" class="bg-[#16181f]">5 层</option>
+              <option value="6" class="bg-[#16181f]">6 层</option>
+            </select>
+          </div>
+          <div class="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between">
+            <span class="text-[11px] text-gray-300">导入方式</span>
+            <select id="select-import-mode" class="bg-transparent text-xs font-semibold text-[#e9cf72] focus:outline-none cursor-pointer">
+              <option value="replace" selected class="bg-[#16181f]">替换卡组</option>
+              <option value="append" class="bg-[#16181f]">追加末尾</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Playback & Recording Settings -->
+      <div class="space-y-2.5 pt-2 border-t border-white/10">
+        <h3 class="text-xs font-semibold text-[#e9cf72] tracking-wide">2. 轮播与录制设置</h3>
+
+        <div class="bg-white/[0.04] border border-white/10 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-gray-300">单卡展示时长</span>
+            <span id="duration-readout" class="font-mono text-[#e9cf72] font-semibold">5.0 秒</span>
+          </div>
+          <input id="slider-duration" type="range" min="3" max="12" step="0.5" value="5"
+            class="w-full accent-[#e9cf72] h-1 bg-white/15 rounded-lg cursor-pointer" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-transition-mode" class="glass-btn rounded-xl py-2 px-2.5 text-xs flex flex-col items-center gap-0.5">
+            <span class="text-[10px] text-gray-400">切卡过渡动效</span>
+            <span id="label-transition" class="font-medium text-[#e9cf72]">3D 翻转切换</span>
+          </button>
+
+          <button id="btn-clip-mode" class="glass-btn active rounded-xl py-2 px-2.5 text-xs flex flex-col items-center gap-0.5">
+            <span class="text-[10px] text-gray-400">视差裁剪模式</span>
+            <span id="label-clip" class="font-medium">盒内视差</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between">
+            <span class="text-[11px] text-gray-300">3D 氛围粒子</span>
+            <select id="select-fx-type" class="bg-transparent text-xs font-semibold text-[#e9cf72] focus:outline-none cursor-pointer">
+              <option value="none" class="bg-[#16181f]">关闭</option>
+              <option value="fairy_motes" selected class="bg-[#16181f]">萤火光尘</option>
+              <option value="embers" class="bg-[#16181f]">浮空火星</option>
+              <option value="stars" class="bg-[#16181f]">微光星尘</option>
+              <option value="rain" class="bg-[#16181f]">视差细雨</option>
+            </select>
+          </div>
+          <div class="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 flex flex-col justify-center gap-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-gray-300">电影暗角</span>
+              <span id="vignette-readout" class="font-mono text-[#e9cf72] font-semibold">0.18</span>
+            </div>
+            <input id="slider-vignette" type="range" min="0" max="0.65" step="0.02" value="0.18"
+              class="w-full accent-[#e9cf72] h-1 bg-white/15 rounded-lg cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between">
+            <span class="text-[11px] text-gray-300">录制画质</span>
+            <select id="select-rec-res" class="bg-transparent text-xs font-semibold text-[#e9cf72] focus:outline-none cursor-pointer">
+              <option value="720" selected class="bg-[#16181f]">720×1280 高清</option>
+              <option value="1080" class="bg-[#16181f]">1080×1920 超清</option>
+            </select>
+          </div>
+          <div class="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between">
+            <span class="text-[11px] text-gray-300">录制帧率</span>
+            <select id="select-rec-fps" class="bg-transparent text-xs font-semibold text-[#e9cf72] focus:outline-none cursor-pointer">
+              <option value="30" selected class="bg-[#16181f]">30fps 流畅</option>
+              <option value="60" class="bg-[#16181f]">60fps 高帧</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="btn-upload-back" class="w-full glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center justify-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-[#e9cf72]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+          <span>自定义卡背</span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-import-config" class="glass-btn rounded-xl py-2 px-2.5 text-[11px] font-medium text-gray-200 flex items-center justify-center gap-1.5">
+            <span>导入 scene_config</span>
+          </button>
+          <button id="btn-export-config" class="glass-btn rounded-xl py-2 px-2.5 text-[11px] font-medium text-[#e9cf72] flex items-center justify-center gap-1.5">
+            <span>导出 scene_config</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Section 3: Active Card Layers -->
+      <div class="space-y-2 pt-2 border-t border-white/10">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-[#e9cf72] tracking-wide">3. 当前卡片图层 (<span id="layer-count">4</span>)</h3>
+          <span class="text-[10px] text-gray-500">上方为前景 · 下方为背景</span>
+        </div>
+        <div id="layer-list" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div class="p-3.5 border-t border-white/10 bg-black/25">
+      <button id="btn-reset-demo"
+        class="w-full glass-btn rounded-xl py-2.5 px-3 text-xs font-medium text-gray-200 flex items-center justify-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+        <span>恢复 4 张内置演示卡片</span>
+      </button>
+    </div>
+
+    <input id="file-input-back" type="file" accept="image/*" class="hidden" />
+    <input id="file-input-replace" type="file" accept="image/*" class="hidden" />
+    <input id="file-input-config" type="file" accept="application/json,.json" class="hidden" />
+  </aside>
+
+  <!-- Video Export Preview Modal -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-[420px] overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <div>
+          <h3 class="text-sm font-semibold text-white">录制完成 · 视频预览</h3>
+          <p id="export-meta" class="text-[11px] text-gray-400 mt-0.5">9:16 竖屏视频</p>
+        </div>
+        <button id="btn-close-modal" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="p-4 flex justify-center bg-black/40">
+        <video id="export-video" controls autoplay loop playsinline class="max-h-[56vh] rounded-xl border border-white/10 bg-black shadow-2xl"></video>
+      </div>
+      <div class="p-3.5 border-t border-white/10 flex items-center gap-2">
+        <button id="btn-redownload" class="flex-1 glass-btn active rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span>重新下载视频</span>
+        </button>
+        <button id="btn-close-modal-2" class="glass-btn rounded-xl py-2.5 px-4 text-xs font-medium text-gray-300">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast"
+    class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full glass-panel text-xs font-medium text-[#e9cf72] opacity-0 pointer-events-none transition-all duration-300 -translate-y-2 whitespace-nowrap">
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTS & STATE
+      // =========================================================================
+      const CARD_W = 2.025;
+      const CARD_H = 3.6;
+      const CARD_ASPECT = CARD_W / CARD_H; // Strict 9:16
+      const CARD_RADIUS = 0.14;
+      const CARD_THICKNESS = 0.036;
+      const CAMERA_Z = 6.9;
+      const BATCH_SIZE = 4; // Strict 4-card GPU texture batch loading
+
+      const state = {
+        depth: 1.50,
+        contourGlow: 0.22,
+        contrast: 1.00,
+        portalClip: true,        // true = 盒内视差, false = 破框立体
+        cinemaMode: false,       // true = 满屏电影推拉运镜 (Dolly Z + Parallax)
+        fxType: 'fairy_motes',   // 'none' | 'fairy_motes' | 'embers' | 'stars' | 'rain'
+        vignette: 0.18,          // 0.0 ~ 0.65 radial cinema vignette
+        transitionMode: 'flip',  // 'flip' (3D翻转切换) | 'slide' (平滑滑入)
+        cardDuration: 5.0,       // seconds per card in auto-play
+        recResolution: 720,      // 720 (720x1280) | 1080 (1080x1920)
+        recFps: 30,              // 30 (smooth) | 60 (high fps)
+
+        autoPlay: false,
+        autoPlayElapsed: 0,
+        motionEnabled: false,
+        usingGyro: false,
+        uiHidden: false,
+        flipped: false,
+
+        // Transition animation state
+        isTransitioning: false,
+        transProgress: 0,
+        transDuration: 0.65,
+        transDir: 1,
+        transSwapped: false,
+        pendingCardIndex: 0,
+
+        // Spring physics rotation
+        targetRotX: 0,
+        targetRotY: 0,
+        currentRotX: 0,
+        currentRotY: 0,
+        flipAngle: 0,
+        targetFlipAngle: 0,
+
+        // Pointer drag
+        isDragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        dragBaseRotX: 0,
+        dragBaseRotY: 0,
+
+        // Deck & 4-card Batch Memory Manager
+        deck: [],                // Array of CardSpec
+        activeCardIndex: 0,
+        loadedBatchIndex: -1,
+        batchTextures: new Map(), // Map<cardId, Array<{texture, thumbUrl, w, h}>>
+        replaceTargetLayerIdx: -1,
+        nextCardId: 1,
+
+        // Video Recording state
+        isRecording: false,
+        recordFullBatch: false,
+        recordSingleLoop: false,
+        recordBatchEndIndex: 0,
+        mediaRecorder: null,
+        recStream: null,
+        recordedChunks: [],
+        recStartTime: 0,
+        lastRecSec: -1,
+        recWidth: 720,
+        recHeight: 1280,
+        recMimeType: 'video/webm',
+        lastExportUrl: null,
+        lastExportFilename: ''
+      };
+
+      // =========================================================================
+      // 2. TOAST HELPER
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0', '-translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', '-translate-y-2');
+          el.classList.remove('opacity-100', 'translate-y-0');
+        }, 2500);
+      }
+
+      // =========================================================================
+      // 3. CUSTOM GLSL SHADERS (Cover UV + Contrast + Holo Glint + Contour Glow)
+      // =========================================================================
+      const layerVertexShader = `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `;
+
+      const layerFragmentShader = `
+        uniform sampler2D uMap;
+        uniform vec2 uTexelSize;
+        uniform vec2 uUvScale;
+        uniform float uGlow;
+        uniform float uContrast;
+        uniform vec2 uTilt;
+        uniform float uTime;
+        uniform float uIsOpaque;
+        uniform float uBlur;
+        uniform float uAlphaMul;
+        uniform float uAdditive;
+
+        varying vec2 vUv;
+
+        vec3 iridescent(float t) {
+          vec3 a = vec3(0.72, 0.70, 0.62);
+          vec3 b = vec3(0.32, 0.28, 0.36);
+          vec3 c = vec3(1.0, 1.0, 1.0);
+          vec3 d = vec3(0.05, 0.35, 0.68);
+          return a + b * cos(6.28318 * (c * t + d));
+        }
+
+        vec4 sampleBlurred(vec2 uv) {
+          vec4 c = texture2D(uMap, uv);
+          if (uBlur <= 0.02) return c;
+          vec2 stepUv = uTexelSize * uBlur * 2.2;
+          vec4 acc = c * 0.24;
+          acc += texture2D(uMap, clamp(uv + vec2( stepUv.x,  0.0), 0.0, 1.0)) * 0.12;
+          acc += texture2D(uMap, clamp(uv + vec2(-stepUv.x,  0.0), 0.0, 1.0)) * 0.12;
+          acc += texture2D(uMap, clamp(uv + vec2( 0.0,  stepUv.y), 0.0, 1.0)) * 0.12;
+          acc += texture2D(uMap, clamp(uv + vec2( 0.0, -stepUv.y), 0.0, 1.0)) * 0.12;
+          acc += texture2D(uMap, clamp(uv + vec2( stepUv.x,  stepUv.y), 0.0, 1.0)) * 0.07;
+          acc += texture2D(uMap, clamp(uv + vec2(-stepUv.x,  stepUv.y), 0.0, 1.0)) * 0.07;
+          acc += texture2D(uMap, clamp(uv + vec2( stepUv.x, -stepUv.y), 0.0, 1.0)) * 0.07;
+          acc += texture2D(uMap, clamp(uv + vec2(-stepUv.x, -stepUv.y), 0.0, 1.0)) * 0.07;
+          return acc;
+        }
+
+        void main() {
+          // Cover-fit 9:16 UV mapping (no stretching)
+          vec2 uv = (vUv - 0.5) * uUvScale + 0.5;
+          vec4 texColor = sampleBlurred(uv);
+          float alpha = texColor.a * uAlphaMul;
+
+          // Contrast adjustment preserving alpha cleanly
+          vec3 rgb = clamp((texColor.rgb - 0.5) * uContrast + 0.5, 0.0, 1.0);
+
+          if (uIsOpaque > 0.5) {
+            float sheen = 0.96 + 0.06 * (vUv.x * uTilt.y - vUv.y * uTilt.x);
+            gl_FragColor = vec4(rgb * sheen, 1.0);
+            return;
+          }
+
+          if (uAdditive > 0.5) {
+            float lum = max(rgb.r, max(rgb.g, rgb.b));
+            if (lum < 0.02) discard;
+            gl_FragColor = vec4(rgb * uAlphaMul, clamp(alpha, 0.0, 1.0));
+            return;
+          }
+
+          // Fast-path: skip 4-tap silhouette edge detection when contour glow is off
+          if (uGlow <= 0.005) {
+            if (alpha < 0.01) discard;
+            gl_FragColor = vec4(rgb, alpha);
+            return;
+          }
+
+          // Silhouette edge detection for contour rim glow
+          vec2 o = uTexelSize * 2.4;
+          float a1 = texture2D(uMap, uv + vec2( o.x,  0.0)).a;
+          float a2 = texture2D(uMap, uv + vec2(-o.x,  0.0)).a;
+          float a3 = texture2D(uMap, uv + vec2( 0.0,  o.y)).a;
+          float a4 = texture2D(uMap, uv + vec2( 0.0, -o.y)).a;
+          float minN = min(min(a1, a2), min(a3, a4));
+          float maxN = max(max(a1, a2), max(a3, a4));
+
+          float innerEdge = alpha * (1.0 - minN);
+          float outerEdge = (1.0 - alpha) * maxN * 0.55;
+          float edgeMask = clamp(innerEdge + outerEdge, 0.0, 1.0);
+
+          float tiltMag = clamp(length(uTilt) * 1.5, 0.25, 1.35);
+          vec3 holoRim = mix(vec3(0.95, 0.85, 0.50), iridescent(vUv.x + vUv.y + uTilt.y * 0.8 + uTime * 0.08), 0.45);
+          vec3 finalRgb = rgb + holoRim * edgeMask * uGlow * 1.65 * tiltMag;
+          float finalAlpha = clamp(alpha + outerEdge * uGlow * 0.75, 0.0, 1.0);
+
+          if (finalAlpha < 0.01) discard;
+          gl_FragColor = vec4(finalRgb, finalAlpha);
+        }
+      `;
+
+      const holoFoilVertexShader = `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `;
+
+      const holoFoilFragmentShader = `
+        uniform vec2 uTilt;
+        uniform float uGlow;
+        uniform float uTime;
+        varying vec2 vUv;
+
+        vec3 rainbow(float t) {
+          return 0.5 + 0.5 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67)));
+        }
+
+        void main() {
+          float diag = vUv.x * 0.85 + vUv.y * 1.15;
+          float shift = uTilt.y * 1.35 - uTilt.x * 1.1;
+          float band1 = exp(-pow((diag - 0.5 - shift * 0.45) * 4.4, 2.0));
+          float band2 = exp(-pow((diag - 0.5 - shift * 0.75 + 0.20) * 8.5, 2.0));
+
+          vec3 holo = rainbow(diag * 1.8 + shift * 1.2 + uTime * 0.06);
+          float tiltInt = clamp(length(uTilt) * 1.55, 0.14, 0.95);
+
+          vec3 sheen = holo * band1 * 0.20 * tiltInt + vec3(1.0, 0.97, 0.88) * band2 * 0.22 * tiltInt;
+
+          // Luminous tilt-reactive contour rim around card border
+          vec2 d = abs(vUv - 0.5) * 2.0;
+          float border = smoothstep(0.88, 0.995, max(d.x, d.y));
+          vec3 rimColor = mix(vec3(0.35, 0.88, 1.0), mix(vec3(0.95, 0.84, 0.45), holo, 0.55), 0.55);
+          vec3 borderGlow = rimColor * border * uGlow * (0.65 + 0.85 * tiltInt);
+
+          vec3 color = sheen + borderGlow;
+          float alpha = clamp(length(color) * 0.9, 0.0, 0.72);
+          gl_FragColor = vec4(color, alpha);
+        }
+      `;
+
+      // =========================================================================
+      // 4. FOUR BUILT-IN PROCEDURAL 9:16 (720x1280) 4-LAYER DEMO CARDS
+      // =========================================================================
+      function makeCanvas(w, h) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        return { canvas: c, ctx: c.getContext('2d') };
+      }
+
+      function generateDemoCardCanvases(demoIndex) {
+        const W = 720, H = 1280;
+        const layers = [makeCanvas(W, H), makeCanvas(W, H), makeCanvas(W, H), makeCanvas(W, H)];
+        const [g0, g1, g2, g3] = layers.map(l => l.ctx);
+
+        if (demoIndex === 0) {
+          // --- CARD 1: 星夜鸟居·光灵 ---
+          const sky = g0.createLinearGradient(0, 0, 0, H);
+          sky.addColorStop(0, '#07081a'); sky.addColorStop(0.38, '#1a1142');
+          sky.addColorStop(0.7, '#581c6b'); sky.addColorStop(1, '#120b24');
+          g0.fillStyle = sky; g0.fillRect(0, 0, W, H);
+          const moon = g0.createRadialGradient(W * 0.5, H * 0.3, 18, W * 0.5, H * 0.3, 360);
+          moon.addColorStop(0, 'rgba(255,232,190,0.95)'); moon.addColorStop(0.25, 'rgba(244,114,182,0.45)'); moon.addColorStop(1, 'rgba(0,0,0,0)');
+          g0.fillStyle = moon; g0.fillRect(0, 0, W, H);
+          for (let i = 0; i < 85; i++) {
+            g0.fillStyle = `rgba(255,248,230,${0.3 + (i % 5) * 0.14})`;
+            g0.beginPath(); g0.arc((Math.sin(i * 78.2) * 0.5 + 0.5) * W, (Math.cos(i * 45.1) * 0.5 + 0.5) * H * 0.62, 1 + (i % 3), 0, Math.PI * 2); g0.fill();
+          }
+          g0.fillStyle = '#1b0f38'; g0.beginPath(); g0.moveTo(0, H);
+          for (let x = 0; x <= W; x += 16) g0.lineTo(x, H * 0.74 - Math.abs(Math.sin(x * 0.006 + 1)) * 135);
+          g0.lineTo(W, H); g0.closePath(); g0.fill();
+
+          // Layer 2: Floating Torii Gate
+          g1.fillStyle = '#1b1433'; g1.beginPath(); g1.moveTo(140, 895); g1.quadraticCurveTo(360, 845, 580, 895); g1.lineTo(365, 1045); g1.closePath(); g1.fill();
+          const tg = g1.createLinearGradient(160, 440, 560, 890); tg.addColorStop(0, '#f43f5e'); tg.addColorStop(1, '#4c0519');
+          g1.fillStyle = tg;
+          g1.fillRect(218, 495, 34, 395); g1.fillRect(468, 495, 34, 395); g1.fillRect(168, 560, 384, 28);
+          g1.beginPath(); g1.moveTo(120, 468); g1.quadraticCurveTo(360, 505, 600, 468); g1.lineTo(582, 512); g1.quadraticCurveTo(360, 536, 138, 512); g1.closePath(); g1.fill();
+
+          // Layer 3: Glowing Spirit
+          g2.save(); g2.translate(W * 0.5, H * 0.57);
+          g2.strokeStyle = '#e9cf72'; g2.lineWidth = 6; g2.shadowColor = '#e9cf72'; g2.shadowBlur = 22;
+          g2.beginPath(); g2.arc(0, -135, 112, 0, Math.PI * 2); g2.stroke(); g2.shadowBlur = 0;
+          const cg = g2.createLinearGradient(-150, -180, 150, 320); cg.addColorStop(0, '#312e81'); cg.addColorStop(1, '#090a1a');
+          g2.fillStyle = cg; g2.beginPath(); g2.moveTo(0, -210); g2.quadraticCurveTo(92, -175, 92, -90); g2.quadraticCurveTo(175, 40, 160, 265);
+          g2.quadraticCurveTo(0, 220, 0, 310); g2.quadraticCurveTo(0, 220, -160, 265); g2.quadraticCurveTo(-175, 40, -92, -90); g2.closePath(); g2.fill();
+          g2.fillStyle = '#7dd3fc'; g2.shadowColor = '#38bdf8'; g2.shadowBlur = 18;
+          g2.beginPath(); g2.ellipse(-18, -135, 13, 5, 0.2, 0, Math.PI * 2); g2.fill();
+          g2.beginPath(); g2.ellipse(18, -135, 13, 5, -0.2, 0, Math.PI * 2); g2.fill();
+          const orb = g2.createRadialGradient(0, 35, 6, 0, 35, 86);
+          orb.addColorStop(0, '#fff'); orb.addColorStop(0.3, '#fde047'); orb.addColorStop(0.65, 'rgba(56,189,248,0.65)'); orb.addColorStop(1, 'rgba(0,0,0,0)');
+          g2.shadowBlur = 0; g2.fillStyle = orb; g2.beginPath(); g2.arc(0, 35, 86, 0, Math.PI * 2); g2.fill();
+          g2.restore();
+
+          // Layer 4: Energy Ribbons & Sparks
+          g3.strokeStyle = 'rgba(233,207,114,0.85)'; g3.lineWidth = 6; g3.shadowColor = '#e9cf72'; g3.shadowBlur = 18;
+          g3.beginPath(); g3.moveTo(-40, 980); g3.bezierCurveTo(180, 760, 520, 1080, W + 40, 790); g3.stroke();
+          g3.strokeStyle = 'rgba(56,189,248,0.75)'; g3.lineWidth = 4; g3.shadowColor = '#38bdf8';
+          g3.beginPath(); g3.moveTo(-40, 360); g3.bezierCurveTo(220, 190, 500, 480, W + 40, 260); g3.stroke();
+          g3.shadowBlur = 0;
+          for (let i = 0; i < 36; i++) {
+            const px = (Math.sin(i * 37.9 + 1) * 0.5 + 0.5) * W, py = (Math.cos(i * 23.7) * 0.5 + 0.5) * H;
+            g3.fillStyle = i % 2 === 0 ? 'rgba(255,245,195,0.9)' : 'rgba(125,211,252,0.9)';
+            g3.beginPath(); g3.arc(px, py, 3 + (i % 4) * 1.5, 0, Math.PI * 2); g3.fill();
+          }
+        } else if (demoIndex === 1) {
+          // --- CARD 2: 赛博霓虹·机甲 ---
+          const bg = g0.createLinearGradient(0, 0, 0, H);
+          bg.addColorStop(0, '#050814'); bg.addColorStop(0.55, '#0f172a'); bg.addColorStop(1, '#1e0b2e');
+          g0.fillStyle = bg; g0.fillRect(0, 0, W, H);
+          // Cyber skyline
+          g0.fillStyle = '#0b1120';
+          for (let i = 0; i < 14; i++) {
+            const bw = 42 + (i % 4) * 24, bh = 260 + ((i * 97) % 420);
+            g0.fillRect(i * 54 - 10, H - bh, bw, bh);
+            g0.fillStyle = i % 2 === 0 ? 'rgba(34,211,238,0.28)' : 'rgba(236,72,153,0.28)';
+            for (let wy = H - bh + 20; wy < H - 40; wy += 24) g0.fillRect(i * 54, wy, bw - 20, 6);
+            g0.fillStyle = '#0b1120';
+          }
+          // Layer 2: Holographic Rings
+          g1.save(); g1.translate(W * 0.5, H * 0.45);
+          g1.strokeStyle = 'rgba(34,211,238,0.8)'; g1.lineWidth = 8; g1.shadowColor = '#22d3ee'; g1.shadowBlur = 24;
+          g1.beginPath(); g1.arc(0, 0, 230, 0, Math.PI * 2); g1.stroke();
+          g1.strokeStyle = 'rgba(236,72,153,0.75)'; g1.lineWidth = 4; g1.setLineDash([28, 16]);
+          g1.beginPath(); g1.arc(0, 0, 275, 0, Math.PI * 2); g1.stroke();
+          g1.restore();
+          // Layer 3: Mecha Warrior Silhouette
+          g2.save(); g2.translate(W * 0.5, H * 0.56);
+          const mg = g2.createLinearGradient(-160, -240, 160, 320); mg.addColorStop(0, '#334155'); mg.addColorStop(0.5, '#1e293b'); mg.addColorStop(1, '#090d16');
+          g2.fillStyle = mg;
+          // Shoulders & Torso
+          g2.beginPath(); g2.moveTo(-210, -90); g2.lineTo(-95, -180); g2.lineTo(95, -180); g2.lineTo(210, -90);
+          g2.lineTo(155, 65); g2.lineTo(115, 310); g2.lineTo(-115, 310); g2.lineTo(-155, 65); g2.closePath(); g2.fill();
+          // Helmet
+          g2.beginPath(); g2.moveTo(0, -295); g2.lineTo(68, -225); g2.lineTo(52, -145); g2.lineTo(-52, -145); g2.lineTo(-68, -225); g2.closePath(); g2.fill();
+          // Neon Visor & Reactor Core
+          g2.fillStyle = '#22d3ee'; g2.shadowColor = '#22d3ee'; g2.shadowBlur = 22;
+          g2.fillRect(-42, -212, 84, 14);
+          g2.fillStyle = '#f43f5e'; g2.shadowColor = '#f43f5e';
+          g2.beginPath(); g2.moveTo(0, -95); g2.lineTo(36, -45); g2.lineTo(0, 10); g2.lineTo(-36, -45); g2.closePath(); g2.fill();
+          g2.restore();
+          // Layer 4: Neon Rain & Sparks
+          g3.lineCap = 'round';
+          for (let i = 0; i < 42; i++) {
+            const rx = (i * 67) % W, ry = (i * 113) % H, len = 45 + (i % 4) * 28;
+            g3.strokeStyle = i % 2 === 0 ? 'rgba(34,211,238,0.65)' : 'rgba(244,63,94,0.65)';
+            g3.lineWidth = 2.5; g3.beginPath(); g3.moveTo(rx, ry); g3.lineTo(rx - 14, ry + len); g3.stroke();
+          }
+        } else if (demoIndex === 2) {
+          // --- CARD 3: 绯红樱林·剑客 ---
+          const sky = g0.createLinearGradient(0, 0, 0, H);
+          sky.addColorStop(0, '#1f0710'); sky.addColorStop(0.45, '#7f1d1d'); sky.addColorStop(0.8, '#dc2626'); sky.addColorStop(1, '#1c0a0a');
+          g0.fillStyle = sky; g0.fillRect(0, 0, W, H);
+          const sun = g0.createRadialGradient(W * 0.5, H * 0.38, 30, W * 0.5, H * 0.38, 220);
+          sun.addColorStop(0, '#fef08a'); sun.addColorStop(0.45, 'rgba(251,146,60,0.85)'); sun.addColorStop(1, 'rgba(220,38,38,0)');
+          g0.fillStyle = sun; g0.beginPath(); g0.arc(W * 0.5, H * 0.38, 220, 0, Math.PI * 2); g0.fill();
+          // Layer 2: Misty Pagoda
+          g1.fillStyle = '#290d14';
+          for (let tier = 0; tier < 4; tier++) {
+            const ty = 520 + tier * 95, tw = 150 + tier * 42;
+            g1.beginPath(); g1.moveTo(W * 0.5 - tw, ty + 32); g1.quadraticCurveTo(W * 0.5, ty - 10, W * 0.5 + tw, ty + 32);
+            g1.lineTo(W * 0.5 + tw * 0.72, ty + 62); g1.lineTo(W * 0.5 - tw * 0.72, ty + 62); g1.closePath(); g1.fill();
+            g1.fillRect(W * 0.5 - tw * 0.45, ty + 55, tw * 0.9, 45);
+          }
+          // Layer 3: Ronin Silhouette & Katana
+          g2.save(); g2.translate(W * 0.5, H * 0.62);
+          g2.fillStyle = '#0f070a';
+          // Wide straw hat (Kasa)
+          g2.beginPath(); g2.moveTo(-145, -170); g2.quadraticCurveTo(0, -250, 145, -170); g2.quadraticCurveTo(0, -145, -145, -170); g2.fill();
+          // Cloak
+          g2.beginPath(); g2.moveTo(-65, -150); g2.lineTo(65, -150); g2.lineTo(140, 290); g2.lineTo(-140, 290); g2.closePath(); g2.fill();
+          // Glowing Katana Slash
+          g2.strokeStyle = '#fef08a'; g2.lineWidth = 7; g2.shadowColor = '#f97316'; g2.shadowBlur = 22;
+          g2.beginPath(); g2.moveTo(-210, 95); g2.quadraticCurveTo(20, -10, 240, -145); g2.stroke();
+          g2.restore();
+          // Layer 4: Drifting Cherry Blossoms
+          for (let i = 0; i < 48; i++) {
+            const bx = (Math.sin(i * 41.3) * 0.5 + 0.5) * W, by = (Math.cos(i * 19.7) * 0.5 + 0.5) * H;
+            g3.save(); g3.translate(bx, by); g3.rotate(i * 0.7);
+            g3.fillStyle = i % 3 === 0 ? 'rgba(255,228,230,0.92)' : 'rgba(251,113,133,0.85)';
+            g3.beginPath(); g3.ellipse(0, 0, 11, 6, 0, 0, Math.PI * 2); g3.fill();
+            g3.restore();
+          }
+        } else {
+          // --- CARD 4: 深海秘境·鲸歌 ---
+          const sea = g0.createLinearGradient(0, 0, 0, H);
+          sea.addColorStop(0, '#083344'); sea.addColorStop(0.45, '#0c4a6e'); sea.addColorStop(1, '#020617');
+          g0.fillStyle = sea; g0.fillRect(0, 0, W, H);
+          // God rays
+          for (let i = 0; i < 6; i++) {
+            const rg = g0.createLinearGradient(120 + i * 95, 0, 240 + i * 80, H * 0.8);
+            rg.addColorStop(0, 'rgba(103,232,249,0.22)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+            g0.fillStyle = rg; g0.beginPath(); g0.moveTo(80 + i * 95, 0); g0.lineTo(155 + i * 95, 0); g0.lineTo(310 + i * 70, H * 0.85); g0.lineTo(170 + i * 70, H * 0.85); g0.closePath(); g0.fill();
+          }
+          // Layer 2: Sunken Ruins
+          g1.fillStyle = '#082f49';
+          g1.fillRect(110, 740, 48, 540); g1.fillRect(540, 690, 52, 590);
+          g1.beginPath(); g1.arc(350, 780, 215, Math.PI, 0); g1.lineWidth = 34; g1.strokeStyle = '#0e3a5c'; g1.stroke();
+          // Layer 3: Bioluminescent Whale
+          g2.save(); g2.translate(W * 0.5, H * 0.48); g2.rotate(-0.22);
+          const wg = g2.createLinearGradient(-240, -100, 240, 120); wg.addColorStop(0, '#0284c7'); wg.addColorStop(0.5, '#0369a1'); wg.addColorStop(1, '#0f172a');
+          g2.fillStyle = wg; g2.beginPath();
+          g2.moveTo(-250, 10); g2.quadraticCurveTo(-120, -135, 110, -55); g2.quadraticCurveTo(230, -15, 290, -85);
+          g2.quadraticCurveTo(260, 15, 295, 75); g2.quadraticCurveTo(185, 35, 110, 55); g2.quadraticCurveTo(-90, 130, -250, 10); g2.closePath(); g2.fill();
+          // Bioluminescent markings
+          g2.fillStyle = '#67e8f9'; g2.shadowColor = '#22d3ee'; g2.shadowBlur = 16;
+          for (let i = 0; i < 12; i++) {
+            g2.beginPath(); g2.arc(-165 + i * 28, -25 + Math.sin(i * 0.8) * 18, 5 + (i % 3) * 2, 0, Math.PI * 2); g2.fill();
+          }
+          g2.restore();
+          // Layer 4: Rising Glowing Bubbles
+          for (let i = 0; i < 38; i++) {
+            const bx = (Math.sin(i * 29.1) * 0.5 + 0.5) * W, by = (Math.cos(i * 51.3) * 0.5 + 0.5) * H, br = 5 + (i % 5) * 4;
+            g3.strokeStyle = 'rgba(165,243,252,0.75)'; g3.lineWidth = 2;
+            g3.beginPath(); g3.arc(bx, by, br, 0, Math.PI * 2); g3.stroke();
+            g3.fillStyle = 'rgba(255,255,255,0.65)'; g3.beginPath(); g3.arc(bx - br * 0.3, by - br * 0.3, br * 0.25, 0, Math.PI * 2); g3.fill();
+          }
+        }
+        return layers.map(l => l.canvas);
+      }
+
+      function generateCardBackTexture() {
+        const W = 720, H = 1280;
+        const { canvas, ctx: g } = makeCanvas(W, H);
+        const bg = g.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#0f172a'); bg.addColorStop(0.5, '#1e293b'); bg.addColorStop(1, '#090d16');
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        g.strokeStyle = '#e9cf72'; g.lineWidth = 6; g.strokeRect(26, 26, W - 52, H - 52);
+        g.strokeStyle = 'rgba(233,207,114,0.28)'; g.lineWidth = 2; g.strokeRect(46, 46, W - 92, H - 92);
+        g.save(); g.translate(W / 2, H / 2);
+        g.strokeStyle = '#e9cf72'; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 140, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#e9cf72'; g.beginPath(); g.moveTo(0, -72); g.lineTo(52, 0); g.lineTo(0, 72); g.lineTo(-52, 0); g.closePath(); g.fill();
+        g.fillStyle = '#0f172a'; g.beginPath(); g.arc(0, 0, 20, 0, Math.PI * 2); g.fill();
+        g.restore();
+        g.fillStyle = '#e9cf72'; g.font = '700 28px Inter, sans-serif'; g.textAlign = 'center';
+        g.fillText('9:16 HOLO PARALLAX', W / 2, 130);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      // =========================================================================
+      // 5. THREE.JS SCENE & PHYSICAL 9:16 CARD SETUP
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0d13);
+
+      const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 0, CAMERA_Z);
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          stencil: true,
+          preserveDrawingBuffer: true,
+          powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+      } catch (err) {
+        container.innerHTML = `<div class="flex items-center justify-center h-full text-red-400 text-sm p-6 text-center">WebGL 初始化失败：${err.message}</div>`;
+        return;
+      }
+
+      // Lighting
+      scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+      const keyLight = new THREE.DirectionalLight(0xfff5e0, 2.2); keyLight.position.set(3.5, 4.5, 5); scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0x9ec5ff, 1.4); rimLight.position.set(-4, -3, 3); scene.add(rimLight);
+
+      const cardGroup = new THREE.Group();
+      scene.add(cardGroup);
+
+      function makeRoundedRectShape(w, h, r) {
+        const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+        s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+        s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+        s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+        return s;
+      }
+
+      function makeRoundedPlaneGeo(w, h, r) {
+        const geo = new THREE.ShapeGeometry(makeRoundedRectShape(w, h, r), 20);
+        const pos = geo.attributes.position;
+        const uvs = new Float32Array(pos.count * 2);
+        for (let i = 0; i < pos.count; i++) {
+          uvs[i * 2] = (pos.getX(i) + w / 2) / w;
+          uvs[i * 2 + 1] = (pos.getY(i) + h / 2) / h;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        return geo;
+      }
+
+      // Metallic Dark Card Edge/Thickness
+      const slabGeo = new THREE.ExtrudeGeometry(makeRoundedRectShape(CARD_W, CARD_H, CARD_RADIUS), {
+        depth: CARD_THICKNESS, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3, curveSegments: 20
+      });
+      slabGeo.translate(0, 0, -CARD_THICKNESS);
+      const slabMesh = new THREE.Mesh(slabGeo, new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.88, roughness: 0.25 }));
+      slabMesh.renderOrder = 0;
+      cardGroup.add(slabMesh);
+
+      // Card Back
+      const backMat = new THREE.MeshStandardMaterial({ map: generateCardBackTexture(), roughness: 0.35, metalness: 0.2 });
+      const backMesh = new THREE.Mesh(makeRoundedPlaneGeo(CARD_W, CARD_H, CARD_RADIUS), backMat);
+      backMesh.rotation.y = Math.PI;
+      backMesh.position.z = -CARD_THICKNESS - 0.009;
+      cardGroup.add(backMesh);
+
+      // Stencil Portal Mask
+      const portalMaskMesh = new THREE.Mesh(
+        makeRoundedPlaneGeo(CARD_W - 0.01, CARD_H - 0.01, CARD_RADIUS),
+        new THREE.MeshBasicMaterial({
+          colorWrite: false, depthWrite: false, stencilWrite: true, stencilRef: 1,
+          stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp, side: THREE.FrontSide
+        })
+      );
+      portalMaskMesh.position.z = 0.009;
+      portalMaskMesh.renderOrder = 1;
+      cardGroup.add(portalMaskMesh);
+
+      // Parallax Layers Container
+      const layersGroup = new THREE.Group();
+      cardGroup.add(layersGroup);
+
+      // Front Holographic Foil + Contour Glow Rim
+      const foilUniforms = {
+        uTilt: { value: new THREE.Vector2(0, 0) },
+        uGlow: { value: state.contourGlow },
+        uTime: { value: 0 }
+      };
+      const foilMesh = new THREE.Mesh(
+        makeRoundedPlaneGeo(CARD_W, CARD_H, CARD_RADIUS),
+        new THREE.ShaderMaterial({
+          vertexShader: holoFoilVertexShader, fragmentShader: holoFoilFragmentShader,
+          uniforms: foilUniforms, transparent: true, depthWrite: false,
+          blending: THREE.AdditiveBlending, side: THREE.FrontSide
+        })
+      );
+      foilMesh.position.z = 0.016;
+      foilMesh.renderOrder = 50;
+      cardGroup.add(foilMesh);
+
+      // Cinema Radial Vignette Overlay
+      const vignetteUniforms = {
+        uStrength: { value: state.vignette }
+      };
+      const vignetteMesh = new THREE.Mesh(
+        makeRoundedPlaneGeo(CARD_W, CARD_H, CARD_RADIUS),
+        new THREE.ShaderMaterial({
+          vertexShader: layerVertexShader,
+          fragmentShader: `
+            uniform float uStrength;
+            varying vec2 vUv;
+            void main() {
+              if (uStrength <= 0.005) discard;
+              vec2 p = (vUv - 0.5) * 2.0;
+              float r2 = p.x * p.x * 0.85 + p.y * p.y;
+              float vig = clamp((r2 - 0.36) / 1.14, 0.0, 1.0);
+              float a = uStrength * pow(vig, 1.5);
+              gl_FragColor = vec4(0.02, 0.03, 0.05, a);
+            }
+          `,
+          uniforms: vignetteUniforms,
+          transparent: true,
+          depthWrite: false,
+          depthTest: false,
+          side: THREE.FrontSide
+        })
+      );
+      vignetteMesh.position.z = 0.018;
+      vignetteMesh.renderOrder = 52;
+      cardGroup.add(vignetteMesh);
+
+      // 3D Depth-Aware Atmospheric Particle System (inspired by banana3-25d-parallax)
+      const fxGroup = new THREE.Group();
+      layersGroup.add(fxGroup);
+      let fxObj = null;
+      let fxMeta = [];
+
+      function buildFxSystem(fxType) {
+        if (fxObj) {
+          fxGroup.remove(fxObj);
+          fxObj.geometry.dispose();
+          fxObj.material.dispose();
+          fxObj = null;
+          fxMeta = [];
+        }
+        if (!fxType || fxType === 'none') return;
+
+        if (fxType === 'rain') {
+          const count = 95;
+          const positions = new Float32Array(count * 2 * 3);
+          const colors = new Float32Array(count * 2 * 3);
+          for (let i = 0; i < count; i++) {
+            const x = (Math.random() - 0.5) * CARD_W * 1.15;
+            const y = (Math.random() - 0.5) * CARD_H * 1.15;
+            const z = (Math.random() - 0.5) * 0.52 + 0.04;
+            const len = 0.14 + Math.random() * 0.18;
+            const speed = 2.6 + Math.random() * 2.2;
+            const bright = 0.28 + Math.random() * 0.42;
+            fxMeta.push({ x, y, z, len, speed, bright });
+            const bi = i * 6;
+            positions[bi] = x; positions[bi + 1] = y; positions[bi + 2] = z;
+            positions[bi + 3] = x - len * 0.14; positions[bi + 4] = y - len; positions[bi + 5] = z;
+            colors[bi] = 0.72 * bright; colors[bi + 1] = 0.85 * bright; colors[bi + 2] = 0.98 * bright;
+            colors[bi + 3] = 0.2 * bright; colors[bi + 4] = 0.3 * bright; colors[bi + 5] = 0.4 * bright;
+          }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+          geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+          const mat = new THREE.LineBasicMaterial({
+            vertexColors: true, transparent: true, opacity: 0.78,
+            blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false,
+            stencilWrite: state.portalClip, stencilRef: 1,
+            stencilFunc: state.portalClip ? THREE.EqualStencilFunc : THREE.AlwaysStencilFunc
+          });
+          fxObj = new THREE.LineSegments(geo, mat);
+          fxObj.renderOrder = 45;
+          fxGroup.add(fxObj);
+          return;
+        }
+
+        const count = fxType === 'stars' ? 46 : 36;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        const sizes = new Float32Array(count);
+        for (let i = 0; i < count; i++) {
+          const x = (Math.random() - 0.5) * CARD_W * 0.96;
+          const y = (Math.random() - 0.5) * CARD_H * 0.94;
+          const z = (Math.random() - 0.5) * 0.54 + 0.05;
+          const alt = Math.random() > 0.5;
+          fxMeta.push({
+            x0: x, y0: y, z,
+            speedY: fxType === 'stars' ? 0.0 : (0.12 + Math.random() * 0.22),
+            swayAmp: 0.04 + Math.random() * 0.08,
+            swayPhase: Math.random() * Math.PI * 2,
+            twFreq: 1.2 + Math.random() * 2.4,
+            twPhase: Math.random() * Math.PI * 2,
+            baseSize: fxType === 'stars' ? (7 + Math.random() * 9) : (10 + Math.random() * 14)
+          });
+          positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = z;
+          if (fxType === 'embers') {
+            colors[i * 3] = 1.0; colors[i * 3 + 1] = 0.62; colors[i * 3 + 2] = 0.22;
+          } else if (fxType === 'fairy_motes') {
+            if (alt) { colors[i * 3] = 0.45; colors[i * 3 + 1] = 0.88; colors[i * 3 + 2] = 1.0; }
+            else { colors[i * 3] = 1.0; colors[i * 3 + 1] = 0.91; colors[i * 3 + 2] = 0.52; }
+          } else {
+            if (alt) { colors[i * 3] = 1.0; colors[i * 3 + 1] = 0.92; colors[i * 3 + 2] = 0.56; }
+            else { colors[i * 3] = 0.78; colors[i * 3 + 1] = 0.94; colors[i * 3 + 2] = 1.0; }
+          }
+          sizes[i] = fxMeta[i].baseSize;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+        geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+        const mat = new THREE.ShaderMaterial({
+          vertexShader: `
+            attribute vec3 aColor;
+            attribute float aSize;
+            varying vec3 vColor;
+            void main() {
+              vColor = aColor;
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              gl_PointSize = aSize * (6.2 / max(-mv.z, 1.0));
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vColor;
+            void main() {
+              vec2 c = gl_PointCoord - 0.5;
+              float d = length(c) * 2.0;
+              if (d > 1.0) discard;
+              float core = exp(-d * d * 5.2);
+              float halo = exp(-d * d * 1.8) * 0.55;
+              gl_FragColor = vec4(vColor * (core + halo), clamp(core + halo, 0.0, 1.0));
+            }
+          `,
+          transparent: true, depthWrite: false, depthTest: false,
+          blending: THREE.AdditiveBlending,
+          stencilWrite: state.portalClip, stencilRef: 1,
+          stencilFunc: state.portalClip ? THREE.EqualStencilFunc : THREE.AlwaysStencilFunc
+        });
+        fxObj = new THREE.Points(geo, mat);
+        fxObj.renderOrder = 45;
+        fxGroup.add(fxObj);
+      }
+
+      function updateFxParticles(t, dt) {
+        if (!fxObj || state.fxType === 'none') return;
+        const pos = fxObj.geometry.attributes.position;
+        const halfW = CARD_W * 0.56, halfH = CARD_H * 0.56;
+        if (state.fxType === 'rain') {
+          for (let i = 0; i < fxMeta.length; i++) {
+            const p = fxMeta[i];
+            p.y -= p.speed * dt;
+            p.x -= p.speed * dt * 0.14;
+            if (p.y < -halfH) { p.y = halfH; p.x = (Math.random() - 0.5) * CARD_W * 1.15; }
+            const bi = i * 2;
+            pos.setXYZ(bi, p.x, p.y, p.z);
+            pos.setXYZ(bi + 1, p.x - p.len * 0.14, p.y - p.len, p.z);
+          }
+          pos.needsUpdate = true;
+          return;
+        }
+        const sizes = fxObj.geometry.attributes.aSize;
+        for (let i = 0; i < fxMeta.length; i++) {
+          const p = fxMeta[i];
+          const x = p.x0 + Math.sin(t * 0.9 + p.swayPhase) * p.swayAmp;
+          let y = p.y0 + t * p.speedY;
+          if (p.speedY > 0) {
+            const span = CARD_H * 1.04;
+            y = ((((y + span * 0.5) % span) + span) % span) - span * 0.5;
+          }
+          const edgeFade = p.speedY > 0 ? Math.min(1.0, (halfH - Math.abs(y)) / 0.35) : 1.0;
+          const tw = 0.45 + 0.55 * Math.sin(t * p.twFreq + p.twPhase);
+          pos.setXYZ(i, x, y, p.z);
+          sizes.setX(i, p.baseSize * tw * Math.max(0.0, edgeFade));
+        }
+        pos.needsUpdate = true;
+        sizes.needsUpdate = true;
+      }
+
+      buildFxSystem(state.fxType);
+
+      const sharedPlaneGeo = new THREE.PlaneGeometry(CARD_W, CARD_H);
+      let activeLayerMeshes = [];
+
+      function computeCoverUvScale(imgW, imgH) {
+        if (!imgW || !imgH) return new THREE.Vector2(1, 1);
+        const imgAspect = imgW / imgH;
+        return imgAspect > CARD_ASPECT
+          ? new THREE.Vector2(CARD_ASPECT / imgAspect, 1.0)
+          : new THREE.Vector2(1.0, imgAspect / CARD_ASPECT);
+      }
+
+      // =========================================================================
+      // 6. STRICT 4-CARD BATCH GPU TEXTURE MANAGER
+      // =========================================================================
+      function loadImageFromFile(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            const tex = new THREE.Texture(img);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.wrapS = THREE.ClampToEdgeWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.anisotropy = 8;
+            tex.needsUpdate = true;
+            // Create small thumbnail + Alpha QA scan (inspired by verify_layers.py)
+            const tc = document.createElement('canvas');
+            tc.width = 72; tc.height = 128;
+            const tctx = tc.getContext('2d');
+            tctx.drawImage(img, 0, 0, 72, 128);
+            let alpha0Pct = 0;
+            try {
+              const px = tctx.getImageData(0, 0, 72, 128).data;
+              let transparentCount = 0;
+              const totalPx = 72 * 128;
+              for (let p = 3; p < px.length; p += 4) {
+                if (px[p] < 12) transparentCount++;
+              }
+              alpha0Pct = Number(((transparentCount / totalPx) * 100).toFixed(1));
+            } catch (_) { alpha0Pct = 100; }
+            const thumbUrl = tc.toDataURL('image/png', 0.6);
+            URL.revokeObjectURL(url);
+            resolve({ texture: tex, thumbUrl, w: img.width, h: img.height, alpha0Pct });
+          };
+          img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+          img.src = url;
+        });
+      }
+
+      function disposeCurrentBatchTextures() {
+        state.batchTextures.forEach((arr) => {
+          arr.forEach(item => { if (item && item.texture) item.texture.dispose(); });
+        });
+        state.batchTextures.clear();
+      }
+
+      async function ensureBatchLoaded(batchIdx) {
+        if (state.loadedBatchIndex === batchIdx) return;
+        disposeCurrentBatchTextures();
+        state.loadedBatchIndex = batchIdx;
+
+        const start = batchIdx * BATCH_SIZE;
+        const end = Math.min(start + BATCH_SIZE, state.deck.length);
+
+        for (let i = start; i < end; i++) {
+          const card = state.deck[i];
+          const texList = [];
+          if (card.isDemo) {
+            const canvases = generateDemoCardCanvases(card.demoIndex);
+            canvases.forEach((c) => {
+              const tex = new THREE.CanvasTexture(c);
+              tex.encoding = THREE.sRGBEncoding;
+              tex.wrapS = THREE.ClampToEdgeWrapping;
+              tex.wrapT = THREE.ClampToEdgeWrapping;
+              tex.anisotropy = 8;
+              texList.push({ texture: tex, thumbUrl: c.toDataURL('image/png', 0.35), w: c.width, h: c.height, alpha0Pct: 50 });
+            });
+          } else {
+            for (let li = 0; li < card.layerSpecs.length; li++) {
+              const spec = card.layerSpecs[li];
+              try {
+                const loaded = await loadImageFromFile(spec.file);
+                texList.push(loaded);
+              } catch (_) {
+                const fallback = makeCanvas(64, 64).canvas;
+                texList.push({ texture: new THREE.CanvasTexture(fallback), thumbUrl: '', w: 64, h: 64 });
+              }
+            }
+          }
+          state.batchTextures.set(card.id, texList);
+        }
+      }
+
+      function rebuildActiveCardMeshes() {
+        activeLayerMeshes.forEach(m => { layersGroup.remove(m); m.material.dispose(); });
+        activeLayerMeshes = [];
+
+        const card = state.deck[state.activeCardIndex];
+        if (!card) return;
+        const texList = state.batchTextures.get(card.id);
+        if (!texList) return;
+
+        card.layerSpecs.forEach((spec, idx) => {
+          const tObj = texList[idx];
+          if (!tObj) return;
+          const mat = new THREE.ShaderMaterial({
+            vertexShader: layerVertexShader,
+            fragmentShader: layerFragmentShader,
+            uniforms: {
+              uMap: { value: tObj.texture },
+              uTexelSize: { value: new THREE.Vector2(1 / tObj.w, 1 / tObj.h) },
+              uUvScale: { value: computeCoverUvScale(tObj.w, tObj.h) },
+              uGlow: { value: state.contourGlow },
+              uContrast: { value: state.contrast },
+              uTilt: { value: new THREE.Vector2(0, 0) },
+              uTime: { value: 0 },
+              uIsOpaque: { value: spec.isOpaque ? 1.0 : 0.0 },
+              uBlur: { value: spec.blur || 0.0 },
+              uAlphaMul: { value: 1.0 },
+              uAdditive: { value: spec.blendMode === 'additive' ? 1.0 : 0.0 }
+            },
+            transparent: true,
+            blending: spec.blendMode === 'additive' ? THREE.AdditiveBlending : THREE.NormalBlending,
+            depthWrite: false,
+            depthTest: false,
+            side: THREE.FrontSide,
+            stencilWrite: state.portalClip,
+            stencilRef: 1,
+            stencilFunc: state.portalClip ? THREE.EqualStencilFunc : THREE.AlwaysStencilFunc
+          });
+          const mesh = new THREE.Mesh(sharedPlaneGeo, mat);
+          layersGroup.add(mesh);
+          activeLayerMeshes.push(mesh);
+        });
+
+        updateLayerTransforms();
+        renderLayerListUI();
+        renderBatchHUD();
+      }
+
+      function updateLayerTransforms() {
+        const card = state.deck[state.activeCardIndex];
+        if (!card) return;
+        const baseSpread = 0.22;
+
+        activeLayerMeshes.forEach((mesh, idx) => {
+          const spec = card.layerSpecs[idx];
+          if (!spec) return;
+          mesh.visible = spec.visible;
+          mesh.renderOrder = 2 + idx;
+
+          const finalZ = 0.01 + spec.zNorm * state.depth * baseSpread;
+          mesh.position.z = finalZ;
+
+          const perspScale = Math.max(0.2, (CAMERA_Z - finalZ) / CAMERA_Z);
+          const baseOver = state.cinemaMode ? 0.10 : 0.0;
+          const overscan = (idx === 0 || spec.isOpaque) ? (1.0 + Math.abs(state.depth) * 0.075 + baseOver) : (1.0 + baseOver * 0.45);
+          const s = perspScale * overscan;
+          mesh.scale.set(s, s, 1);
+
+          const mat = mesh.material;
+          const wantClip = state.portalClip || state.cinemaMode;
+          if (mat.stencilWrite !== wantClip) {
+            mat.stencilWrite = wantClip;
+            mat.stencilFunc = wantClip ? THREE.EqualStencilFunc : THREE.AlwaysStencilFunc;
+            mat.needsUpdate = true;
+          }
+          const wantBlend = spec.blendMode === 'additive' ? THREE.AdditiveBlending : THREE.NormalBlending;
+          if (mat.blending !== wantBlend) {
+            mat.blending = wantBlend;
+            mat.needsUpdate = true;
+          }
+          mat.uniforms.uGlow.value = state.cinemaMode ? state.contourGlow * 0.35 : state.contourGlow;
+          mat.uniforms.uContrast.value = state.contrast;
+          mat.uniforms.uBlur.value = spec.blur || 0.0;
+          mat.uniforms.uAdditive.value = spec.blendMode === 'additive' ? 1.0 : 0.0;
+        });
+
+        if (fxObj && fxObj.material) {
+          const wantClip = state.portalClip || state.cinemaMode;
+          if (fxObj.material.stencilWrite !== wantClip) {
+            fxObj.material.stencilWrite = wantClip;
+            fxObj.material.stencilFunc = wantClip ? THREE.EqualStencilFunc : THREE.AlwaysStencilFunc;
+            fxObj.material.needsUpdate = true;
+          }
+        }
+
+        foilUniforms.uGlow.value = state.cinemaMode ? 0.0 : state.contourGlow;
+        vignetteUniforms.uStrength.value = state.vignette;
+      }
+
+      async function switchToCard(targetIndex, animated = true, dir = 1) {
+        if (state.deck.length === 0) return;
+        const wrapped = ((targetIndex % state.deck.length) + state.deck.length) % state.deck.length;
+
+        if (!animated) {
+          state.activeCardIndex = wrapped;
+          state.autoPlayElapsed = 0;
+          await ensureBatchLoaded(Math.floor(wrapped / BATCH_SIZE));
+          rebuildActiveCardMeshes();
+          return;
+        }
+
+        if (state.isTransitioning) return;
+        state.isTransitioning = true;
+        state.transProgress = 0;
+        state.transDir = dir;
+        state.transSwapped = false;
+        state.pendingCardIndex = wrapped;
+        state.autoPlayElapsed = 0;
+
+        // Preload target batch in background if crossing batch boundary
+        const targetBatch = Math.floor(wrapped / BATCH_SIZE);
+        if (targetBatch !== state.loadedBatchIndex) {
+          await ensureBatchLoaded(targetBatch);
+        }
+      }
+
+      // =========================================================================
+      // 7. DEMO DECK & BATCH IMAGE IMPORT
+      // =========================================================================
+      async function loadBuiltInDemoDeck() {
+        const titles = ['星夜鸟居·光灵', '赛博霓虹·机甲', '绯红樱林·剑客', '深海秘境·鲸歌'];
+        const layerNames = ['远景底图', '中景场景', '核心主体', '前景特效'];
+        const zDefaults = [-1.0, -0.35, 0.35, 0.90];
+
+        state.deck = titles.map((title, idx) => ({
+          id: state.nextCardId++,
+          title,
+          isDemo: true,
+          demoIndex: idx,
+          layerSpecs: layerNames.map((n, li) => ({
+            name: `${title}_${li + 1}_${n}.png`,
+            file: null,
+            visible: true,
+            isOpaque: li === 0,
+            zNorm: zDefaults[li],
+            blur: li === 0 ? 0.6 : 0.0,
+            motion: li === 2 ? 'float' : (li === 3 ? 'pulse' : 'none'),
+            blendMode: 'normal'
+          }))
+        }));
+
+        state.loadedBatchIndex = -1;
+        await switchToCard(0, false);
+        document.getElementById('deck-total-badge').textContent = `共 ${state.deck.length} 张卡片`;
+      }
+
+      async function handleBatchImport(fileList) {
+        const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+        if (files.length === 0) return;
+
+        // Natural sort by filename
+        files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+        const perCard = parseInt(document.getElementById('select-layers-per-card').value, 10) || 4;
+        const mode = document.getElementById('select-import-mode').value;
+        const newCards = [];
+
+        for (let i = 0; i < files.length; i += perCard) {
+          const chunk = files.slice(i, i + perCard);
+          const total = chunk.length;
+          const cardNum = (mode === 'append' ? state.deck.length : 0) + newCards.length + 1;
+          newCards.push({
+            id: state.nextCardId++,
+            title: `自定义卡片 #${cardNum}`,
+            isDemo: false,
+            demoIndex: -1,
+            layerSpecs: chunk.map((file, li) => ({
+              name: file.name,
+              file,
+              visible: true,
+              isOpaque: li === 0,
+              zNorm: total === 1 ? 0 : Number((-1.0 + (li / (total - 1)) * 1.9).toFixed(2)),
+              blur: 0.0,
+              motion: 'none',
+              blendMode: 'normal'
+            }))
+          });
+        }
+
+        if (mode === 'replace') {
+          state.deck = newCards;
+          state.loadedBatchIndex = -1;
+          await switchToCard(0, false);
+        } else {
+          const firstNewIdx = state.deck.length;
+          state.deck = state.deck.concat(newCards);
+          state.loadedBatchIndex = -1;
+          await switchToCard(firstNewIdx, false);
+        }
+
+        document.getElementById('deck-total-badge').textContent = `共 ${state.deck.length} 张卡片`;
+        // Alpha QA check on currently loaded active card
+        const activeCard = state.deck[state.activeCardIndex];
+        const activeTex = activeCard ? (state.batchTextures.get(activeCard.id) || []) : [];
+        const opaqueWarnCount = activeTex.filter((t, i) => i > 0 && t && typeof t.alpha0Pct === 'number' && t.alpha0Pct < 1.0).length;
+        if (opaqueWarnCount > 0) {
+          showToast(`已导入 ${files.length} 张图 · 检测到 ${opaqueWarnCount} 个前景层无透明通道，可在图层面板一键去黑底`);
+        } else {
+          showToast(`已导入 ${files.length} 张图片，自动编为 ${newCards.length} 张视差卡`);
+        }
+      }
+
+      // =========================================================================
+      // 8. HUD & LAYER LIST UI RENDERING
+      // =========================================================================
+      function renderBatchHUD() {
+        const totalCards = state.deck.length;
+        const totalBatches = Math.max(1, Math.ceil(totalCards / BATCH_SIZE));
+        const curBatch = Math.floor(state.activeCardIndex / BATCH_SIZE);
+        const start = curBatch * BATCH_SIZE;
+        const end = Math.min(start + BATCH_SIZE, totalCards);
+
+        document.getElementById('batch-info-text').textContent =
+          `第 ${curBatch + 1}/${totalBatches} 批 · 每次加载 ${BATCH_SIZE} 张（共 ${totalCards} 张）`;
+        document.getElementById('mobile-batch-text').textContent =
+          `卡片 ${state.activeCardIndex + 1}/${totalCards} · 第 ${curBatch + 1}/${totalBatches} 批`;
+
+        document.getElementById('btn-batch-prev').disabled = curBatch <= 0;
+        document.getElementById('btn-batch-next').disabled = curBatch >= totalBatches - 1;
+
+        const pillsEl = document.getElementById('batch-pills');
+        pillsEl.innerHTML = '';
+
+        for (let i = start; i < end; i++) {
+          const card = state.deck[i];
+          const isActive = i === state.activeCardIndex;
+          const btn = document.createElement('button');
+          btn.className = `relative overflow-hidden px-2.5 py-1 rounded-lg text-[11px] font-medium transition max-w-[106px] truncate ${
+            isActive
+              ? 'bg-[#e9cf72]/20 text-[#e9cf72] border border-[#e9cf72]/55'
+              : 'bg-white/[0.05] text-gray-300 border border-white/10 hover:bg-white/10'
+          }`;
+          btn.title = card.title;
+          btn.innerHTML = `
+            <span class="relative z-10">${i + 1}. ${card.title}</span>
+            ${isActive ? '<span id="active-pill-progress" class="absolute left-0 bottom-0 h-[2px] bg-[#e9cf72]" style="width:0%"></span>' : ''}
+          `;
+          btn.onclick = () => switchToCard(i, true, i >= state.activeCardIndex ? 1 : -1);
+          pillsEl.appendChild(btn);
+        }
+      }
+
+      function renderLayerListUI() {
+        const listEl = document.getElementById('layer-list');
+        const card = state.deck[state.activeCardIndex];
+        if (!card) return;
+        const texList = state.batchTextures.get(card.id) || [];
+
+        document.getElementById('layer-count').textContent = card.layerSpecs.length;
+        listEl.innerHTML = '';
+
+        // Display front-to-back
+        for (let idx = card.layerSpecs.length - 1; idx >= 0; idx--) {
+          const spec = card.layerSpecs[idx];
+          const tObj = texList[idx];
+          const thumb = tObj ? tObj.thumbUrl : '';
+          const noAlphaWarn = idx > 0 && tObj && typeof tObj.alpha0Pct === 'number' && tObj.alpha0Pct < 1.0 && spec.blendMode !== 'additive';
+          const row = document.createElement('div');
+          row.className = `rounded-xl bg-white/[0.04] border ${noAlphaWarn ? 'border-amber-400/50' : 'border-white/[0.08]'} p-2.5 space-y-2`;
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5">
+              <img src="${thumb}" alt="" class="w-8 h-12 rounded object-cover bg-black/50 border border-white/10 shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-medium text-gray-200 truncate" title="${spec.name}">${spec.name}</div>
+                <div class="text-[10px] text-gray-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                  <span>层级 #${idx + 1} ${idx === 0 ? '· 底图' : ''}</span>
+                  ${noAlphaWarn ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-medium">⚠ 无透明通道</span>' : ''}
+                  ${spec.blendMode === 'additive' ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium">去黑底叠加</span>' : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button data-act="vis" title="显示/隐藏" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center ${spec.visible ? 'text-[#e9cf72]' : 'text-gray-500'}">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </button>
+                <button data-act="up" title="上移（更靠前）" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-gray-300 ${idx === card.layerSpecs.length - 1 ? 'opacity-30 pointer-events-none' : ''}">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                </button>
+                <button data-act="down" title="下移（更靠后）" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-gray-300 ${idx === 0 ? 'opacity-30 pointer-events-none' : ''}">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <button data-act="replace" title="替换此图层图片" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-gray-300">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-gray-400 w-10 shrink-0">Z 偏移</span>
+              <input type="range" min="-1.5" max="1.5" step="0.05" value="${spec.zNorm}" class="layer-z flex-1 accent-[#e9cf72] h-1 bg-white/15 rounded-lg cursor-pointer" />
+              <span class="layer-z-val text-[10px] font-mono text-[#e9cf72] w-9 text-right">${spec.zNorm >= 0 ? '+' : ''}${spec.zNorm.toFixed(2)}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-gray-400 w-10 shrink-0">景深糊</span>
+              <input type="range" min="0" max="4" step="0.2" value="${spec.blur || 0}" class="layer-blur flex-1 accent-[#e9cf72] h-1 bg-white/15 rounded-lg cursor-pointer" />
+              <span class="layer-blur-val text-[10px] font-mono text-gray-300 w-9 text-right">${(spec.blur || 0).toFixed(1)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] text-gray-400">微动</span>
+                <select class="layer-motion bg-black/40 border border-white/10 rounded-lg px-1.5 py-0.5 text-[10px] text-[#e9cf72] focus:outline-none cursor-pointer">
+                  <option value="none" ${(spec.motion || 'none') === 'none' ? 'selected' : ''}>静止</option>
+                  <option value="float" ${spec.motion === 'float' ? 'selected' : ''}>悬浮呼吸</option>
+                  <option value="sway" ${spec.motion === 'sway' ? 'selected' : ''}>支点摇曳</option>
+                  <option value="pulse" ${spec.motion === 'pulse' ? 'selected' : ''}>光效脉冲</option>
+                </select>
+              </div>
+              ${idx > 0 ? `<button data-act="blend" class="px-2 py-0.5 rounded-lg text-[10px] border transition ${spec.blendMode === 'additive' ? 'bg-sky-500/20 border-sky-400/50 text-sky-200' : 'bg-white/5 border-white/10 text-gray-300 hover:bg-white/10'}">${spec.blendMode === 'additive' ? '已去黑底' : '去黑底叠加'}</button>` : ''}
+            </div>
+          `;
+
+          row.querySelector('[data-act="vis"]').onclick = () => {
+            spec.visible = !spec.visible;
+            updateLayerTransforms();
+            renderLayerListUI();
+          };
+          row.querySelector('[data-act="up"]').onclick = () => {
+            [card.layerSpecs[idx], card.layerSpecs[idx + 1]] = [card.layerSpecs[idx + 1], card.layerSpecs[idx]];
+            [texList[idx], texList[idx + 1]] = [texList[idx + 1], texList[idx]];
+            rebuildActiveCardMeshes();
+          };
+          row.querySelector('[data-act="down"]').onclick = () => {
+            [card.layerSpecs[idx], card.layerSpecs[idx - 1]] = [card.layerSpecs[idx - 1], card.layerSpecs[idx]];
+            [texList[idx], texList[idx - 1]] = [texList[idx - 1], texList[idx]];
+            rebuildActiveCardMeshes();
+          };
+          row.querySelector('[data-act="replace"]').onclick = () => {
+            state.replaceTargetLayerIdx = idx;
+            document.getElementById('file-input-replace').click();
+          };
+          const zInput = row.querySelector('.layer-z');
+          const zVal = row.querySelector('.layer-z-val');
+          zInput.oninput = (e) => {
+            spec.zNorm = parseFloat(e.target.value);
+            zVal.textContent = `${spec.zNorm >= 0 ? '+' : ''}${spec.zNorm.toFixed(2)}`;
+            updateLayerTransforms();
+          };
+          const blurInput = row.querySelector('.layer-blur');
+          const blurVal = row.querySelector('.layer-blur-val');
+          blurInput.oninput = (e) => {
+            spec.blur = parseFloat(e.target.value);
+            blurVal.textContent = spec.blur.toFixed(1);
+            updateLayerTransforms();
+          };
+          row.querySelector('.layer-motion').onchange = (e) => {
+            spec.motion = e.target.value;
+          };
+          const blendBtn = row.querySelector('[data-act="blend"]');
+          if (blendBtn) {
+            blendBtn.onclick = () => {
+              spec.blendMode = spec.blendMode === 'additive' ? 'normal' : 'additive';
+              updateLayerTransforms();
+              renderLayerListUI();
+            };
+          }
+          listEl.appendChild(row);
+        }
+      }
+
+      // =========================================================================
+      // 9. ZERO-COPY DIRECT WEBGL 9:16 VIDEO RECORDING & EXPORT
+      // =========================================================================
+      function pickSupportedMimeType() {
+        // Prioritize hardware-accelerated H.264 / VP8 over CPU-heavy software VP9
+        const candidates = [
+          'video/mp4;codecs=avc1.42E01E',
+          'video/mp4',
+          'video/webm;codecs=h264',
+          'video/webm;codecs=vp8',
+          'video/webm;codecs=vp9',
+          'video/webm'
+        ];
+        if (typeof MediaRecorder === 'undefined') return '';
+        for (const m of candidates) {
+          if (MediaRecorder.isTypeSupported(m)) return m;
+        }
+        return 'video/webm';
+      }
+
+      function enterRecordingViewport(w, h) {
+        const el = renderer.domElement;
+        renderer.setPixelRatio(1);
+        renderer.setSize(w, h, false);
+        el.style.position = 'absolute';
+        el.style.left = '50%';
+        el.style.top = '50%';
+        el.style.transform = 'translate(-50%, -50%)';
+        el.style.height = '100%';
+        el.style.width = 'auto';
+        el.style.maxWidth = '100%';
+        el.style.aspectRatio = '9 / 16';
+        el.style.objectFit = 'contain';
+        camera.aspect = 9 / 16;
+        baseCamZ = state.cinemaMode ? 5.65 : 6.75;
+        baseCamY = 0;
+        camera.position.set(0, 0, baseCamZ);
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+      }
+
+      function exitRecordingViewport() {
+        const el = renderer.domElement;
+        el.style.cssText = '';
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        updateCameraFit();
+      }
+
+      function startRecording(fullBatchMode = false, singleLoopMode = false) {
+        if (state.isRecording) return;
+        const mimeType = pickSupportedMimeType();
+        if (!mimeType) {
+          showToast('当前浏览器不支持页面视频录制');
+          return;
+        }
+
+        const w = state.recResolution === 1080 ? 1080 : 720;
+        const h = state.recResolution === 1080 ? 1920 : 1280;
+        const fps = state.recFps === 60 ? 60 : 30;
+        const bitrate = w === 1080 ? (fps === 60 ? 10000000 : 6500000) : (fps === 60 ? 6000000 : 4000000);
+
+        state.recWidth = w;
+        state.recHeight = h;
+        state.recMimeType = mimeType;
+        state.recordedChunks = [];
+        state.recordFullBatch = fullBatchMode;
+        state.recordSingleLoop = singleLoopMode;
+        state.lastRecSec = -1;
+
+        // Lock WebGL framebuffer directly to exact 9:16 recording resolution (zero 2D-canvas readback)
+        enterRecordingViewport(w, h);
+
+        try {
+          state.recStream = renderer.domElement.captureStream(fps);
+          state.mediaRecorder = new MediaRecorder(state.recStream, {
+            mimeType,
+            videoBitsPerSecond: bitrate
+          });
+        } catch (err) {
+          exitRecordingViewport();
+          showToast('录制初始化失败：' + err.message);
+          return;
+        }
+
+        state.mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+        };
+
+        state.mediaRecorder.onstop = () => {
+          if (state.recStream) {
+            state.recStream.getTracks().forEach(t => t.stop());
+            state.recStream = null;
+          }
+          exitRecordingViewport();
+          finalizeRecordingExport();
+        };
+
+        // 1000ms timeslice reduces main-thread GC pressure compared to 200ms
+        state.mediaRecorder.start(1000);
+        state.isRecording = true;
+        state.recStartTime = performance.now();
+
+        document.getElementById('rec-indicator').classList.remove('hidden');
+        document.getElementById('btn-record').classList.add('recording');
+        document.getElementById('label-record').textContent = '停止导出';
+        document.getElementById('rec-btn-dot').classList.add('rec-dot');
+        document.getElementById('rec-timer').textContent = '录制中 00:00';
+        showToast(fullBatchMode
+          ? `开始一键录制本批 4 张卡片 (${w}×${h} ${fps}fps)...`
+          : (singleLoopMode
+            ? `开始录制无缝循环 (${state.cardDuration.toFixed(1)}秒 · ${w}×${h} ${fps}fps)...`
+            : `开始零拷贝直录 (${w}×${h} · ${fps}fps)`));
+      }
+
+      function stopRecording() {
+        if (!state.isRecording) return;
+        state.isRecording = false;
+        state.recordFullBatch = false;
+        state.recordSingleLoop = false;
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+          state.mediaRecorder.stop();
+        } else {
+          exitRecordingViewport();
+        }
+        document.getElementById('rec-indicator').classList.add('hidden');
+        document.getElementById('btn-record').classList.remove('recording');
+        document.getElementById('label-record').textContent = '开始录制';
+        document.getElementById('rec-btn-dot').classList.remove('rec-dot');
+      }
+
+      function finalizeRecordingExport() {
+        if (state.recordedChunks.length === 0) return;
+        const blob = new Blob(state.recordedChunks, { type: state.recMimeType });
+        if (state.lastExportUrl) URL.revokeObjectURL(state.lastExportUrl);
+        state.lastExportUrl = URL.createObjectURL(blob);
+
+        const ext = state.recMimeType.includes('mp4') ? 'mp4' : 'webm';
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        state.lastExportFilename = `holo-cards-9x16-${stamp}.${ext}`;
+
+        triggerDownload(state.lastExportUrl, state.lastExportFilename);
+
+        const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+        document.getElementById('export-meta').textContent =
+          `${state.lastExportFilename} · ${sizeMB} MB · ${state.recWidth}×${state.recHeight} · ${state.recFps}fps`;
+        const videoEl = document.getElementById('export-video');
+        videoEl.src = state.lastExportUrl;
+        const modal = document.getElementById('export-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        showToast('视频已自动下载，可在弹窗中预览');
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      function updateRecordingTimer() {
+        const secs = Math.floor((performance.now() - state.recStartTime) / 1000);
+        if (secs === state.lastRecSec) return;
+        state.lastRecSec = secs;
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        document.getElementById('rec-timer').textContent = `录制中 ${mm}:${ss}`;
+      }
+
+      // =========================================================================
+      // 10. POINTER, GYRO & CONTROLS BINDING
+      // =========================================================================
+      const MAX_YAW = THREE.MathUtils.degToRad(40);
+      const MAX_PITCH = THREE.MathUtils.degToRad(30);
+
+      container.addEventListener('pointerdown', (e) => {
+        state.isDragging = true;
+        state.dragStartX = e.clientX;
+        state.dragStartY = e.clientY;
+        state.dragBaseRotX = state.targetRotX;
+        state.dragBaseRotY = state.targetRotY;
+        container.setPointerCapture(e.pointerId);
+      });
+
+      container.addEventListener('pointermove', (e) => {
+        if (state.isDragging) {
+          const dx = (e.clientX - state.dragStartX) / (window.innerWidth * 0.45);
+          const dy = (e.clientY - state.dragStartY) / (window.innerHeight * 0.45);
+          state.targetRotY = THREE.MathUtils.clamp(state.dragBaseRotY + dx * MAX_YAW * 1.4, -MAX_YAW, MAX_YAW);
+          state.targetRotX = THREE.MathUtils.clamp(state.dragBaseRotX + dy * MAX_PITCH * 1.4, -MAX_PITCH, MAX_PITCH);
+        } else if (!state.motionEnabled && !state.autoPlay && e.pointerType === 'mouse') {
+          const nx = (e.clientX / window.innerWidth) * 2 - 1;
+          const ny = (e.clientY / window.innerHeight) * 2 - 1;
+          state.targetRotY = nx * MAX_YAW * 0.5;
+          state.targetRotX = ny * MAX_PITCH * 0.5;
+        }
+      });
+
+      const endDrag = () => { state.isDragging = false; };
+      container.addEventListener('pointerup', endDrag);
+      container.addEventListener('pointercancel', endDrag);
+      container.addEventListener('dblclick', () => {
+        state.flipped = !state.flipped;
+        state.targetFlipAngle = state.flipped ? Math.PI : 0;
+      });
+
+      function onDeviceOrientation(e) {
+        if (!state.motionEnabled || state.isDragging || e.beta === null || e.gamma === null) return;
+        state.usingGyro = true;
+        state.targetRotX = THREE.MathUtils.clamp((e.beta - 45) / 35, -1, 1) * MAX_PITCH;
+        state.targetRotY = THREE.MathUtils.clamp(e.gamma / 35, -1, 1) * MAX_YAW;
+      }
+
+      // Sliders UI sync
+      function syncSlidersUI() {
+        // Depth
+        const dv = state.depth;
+        document.getElementById('depth-readout').textContent = `${dv >= 0 ? '+' : ''}${dv.toFixed(2)}x`;
+        const dpct = (Math.abs(dv) / 3) * 50;
+        const df = document.getElementById('depth-fill');
+        df.style.left = dv >= 0 ? '50%' : `${50 - dpct}%`;
+        df.style.width = `${dpct}%`;
+
+        // Glow
+        document.getElementById('glow-readout').textContent = state.contourGlow.toFixed(2);
+        const gf = document.getElementById('glow-fill');
+        gf.style.left = '0%'; gf.style.width = `${state.contourGlow * 100}%`;
+
+        // Contrast (0.5 ~ 2.0)
+        document.getElementById('contrast-readout').textContent = `${state.contrast.toFixed(2)}x`;
+        const cf = document.getElementById('contrast-fill');
+        cf.style.left = '0%'; cf.style.width = `${((state.contrast - 0.5) / 1.5) * 100}%`;
+      }
+
+      document.getElementById('slider-depth').oninput = (e) => {
+        state.depth = parseFloat(e.target.value); syncSlidersUI(); updateLayerTransforms();
+      };
+      document.getElementById('slider-glow').oninput = (e) => {
+        state.contourGlow = parseFloat(e.target.value); syncSlidersUI(); updateLayerTransforms();
+      };
+      document.getElementById('slider-contrast').oninput = (e) => {
+        state.contrast = parseFloat(e.target.value); syncSlidersUI(); updateLayerTransforms();
+      };
+
+      // Action buttons
+      document.getElementById('btn-prev-card').onclick = () => switchToCard(state.activeCardIndex - 1, true, -1);
+      document.getElementById('btn-next-card').onclick = () => switchToCard(state.activeCardIndex + 1, true, 1);
+
+      document.getElementById('btn-batch-prev').onclick = () => {
+        const curBatch = Math.floor(state.activeCardIndex / BATCH_SIZE);
+        if (curBatch > 0) switchToCard((curBatch - 1) * BATCH_SIZE, true, -1);
+      };
+      document.getElementById('btn-batch-next').onclick = () => {
+        const curBatch = Math.floor(state.activeCardIndex / BATCH_SIZE);
+        const nextStart = (curBatch + 1) * BATCH_SIZE;
+        if (nextStart < state.deck.length) switchToCard(nextStart, true, 1);
+      };
+
+      function setAutoPlay(enabled) {
+        state.autoPlay = enabled;
+        state.autoPlayElapsed = 0;
+        const btn = document.getElementById('btn-autoplay');
+        btn.classList.toggle('active', enabled);
+        document.getElementById('icon-play').classList.toggle('hidden', enabled);
+        document.getElementById('icon-pause').classList.toggle('hidden', !enabled);
+        document.getElementById('label-autoplay').textContent = enabled ? '暂停轮播' : '自动轮播';
+      }
+      document.getElementById('btn-autoplay').onclick = () => {
+        setAutoPlay(!state.autoPlay);
+        showToast(state.autoPlay ? '已开启自动轮播演示' : '已暂停自动轮播');
+      };
+
+      document.getElementById('btn-motion').onclick = async () => {
+        state.motionEnabled = !state.motionEnabled;
+        const btn = document.getElementById('btn-motion');
+        btn.classList.toggle('active', state.motionEnabled);
+        document.getElementById('label-motion').textContent = state.motionEnabled ? '停止摇摆' : '摇摆演示';
+        if (state.motionEnabled) {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            try {
+              if ((await DeviceOrientationEvent.requestPermission()) === 'granted') {
+                window.addEventListener('deviceorientation', onDeviceOrientation);
+              }
+            } catch (_) {}
+          } else if ('DeviceOrientationEvent' in window) {
+            window.addEventListener('deviceorientation', onDeviceOrientation);
+          }
+        } else {
+          window.removeEventListener('deviceorientation', onDeviceOrientation);
+          state.usingGyro = false;
+        }
+      };
+
+      document.getElementById('btn-flip').onclick = () => {
+        state.flipped = !state.flipped;
+        state.targetFlipAngle = state.flipped ? Math.PI : 0;
+      };
+
+      document.getElementById('btn-recenter').onclick = () => {
+        state.targetRotX = 0; state.targetRotY = 0;
+        state.flipped = false; state.targetFlipAngle = 0;
+        showToast('视角已归位');
+      };
+
+      document.getElementById('btn-record').onclick = () => {
+        if (state.isRecording) stopRecording();
+        else startRecording(false);
+      };
+
+      function setCinemaMode(enabled) {
+        state.cinemaMode = enabled;
+        document.getElementById('btn-cinema').classList.toggle('active', enabled);
+        document.getElementById('label-cinema').textContent = enabled ? '卡牌模式' : '电影运镜';
+        slabMesh.visible = !enabled;
+        backMesh.visible = !enabled;
+        foilMesh.visible = !enabled;
+        if (enabled) {
+          state.flipped = false;
+          state.targetFlipAngle = 0;
+        }
+        updateCameraFit();
+        updateLayerTransforms();
+      }
+      document.getElementById('btn-cinema').onclick = () => {
+        setCinemaMode(!state.cinemaMode);
+        showToast(state.cinemaMode ? '已切换：满屏电影推拉运镜模式' : '已切换：3D 实体卡牌把玩模式');
+      };
+
+      document.getElementById('btn-record-loop').onclick = () => {
+        if (state.isRecording) { stopRecording(); return; }
+        state.flipped = false; state.targetFlipAngle = 0;
+        state.autoPlayElapsed = 0;
+        setAutoPlay(true);
+        startRecording(false, true);
+      };
+
+      document.getElementById('select-fx-type').onchange = (e) => {
+        state.fxType = e.target.value;
+        buildFxSystem(state.fxType);
+      };
+
+      document.getElementById('slider-vignette').oninput = (e) => {
+        state.vignette = parseFloat(e.target.value);
+        document.getElementById('vignette-readout').textContent = state.vignette.toFixed(2);
+        vignetteUniforms.uStrength.value = state.vignette;
+      };
+
+      document.getElementById('btn-export-config').onclick = () => {
+        const card = state.deck[state.activeCardIndex];
+        if (!card) return;
+        const cfg = {
+          width: state.recResolution === 1080 ? 1080 : 720,
+          height: state.recResolution === 1080 ? 1920 : 1280,
+          fps: 60,
+          duration: state.cardDuration,
+          vignette: state.vignette,
+          cinema_mode: state.cinemaMode,
+          depth_strength: state.depth,
+          contour_glow: state.contourGlow,
+          contrast: state.contrast,
+          fx: { type: state.fxType },
+          layers: card.layerSpecs.map((spec) => ({
+            file: spec.name,
+            z: Math.round(1500 - spec.zNorm * 850),
+            zNorm: spec.zNorm,
+            blur_sigma: spec.blur || 0,
+            blend_mode: spec.blendMode || 'normal',
+            motion_preset: spec.motion || 'none',
+            motion: spec.motion === 'float'
+              ? { bob_y: 8.0, bob_y_freq: 2.0 }
+              : spec.motion === 'sway'
+                ? { rot_deg: 1.2, rot_pivot: [0.5, 0.8] }
+                : spec.motion === 'pulse'
+                  ? { alpha_pulse: 0.35, pulse_freq: 3.0 }
+                  : {}
+          }))
+        };
+        const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, 'scene_config.json');
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('已导出兼容 banana3 的 scene_config.json');
+      };
+
+      document.getElementById('btn-import-config').onclick = () => {
+        document.getElementById('file-input-config').click();
+      };
+      document.getElementById('file-input-config').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+          const cfg = JSON.parse(await f.text());
+          if (typeof cfg.duration === 'number') {
+            state.cardDuration = THREE.MathUtils.clamp(cfg.duration, 3, 12);
+            document.getElementById('slider-duration').value = state.cardDuration;
+            document.getElementById('duration-readout').textContent = `${state.cardDuration.toFixed(1)} 秒`;
+          }
+          if (typeof cfg.vignette === 'number') {
+            state.vignette = THREE.MathUtils.clamp(cfg.vignette, 0, 0.65);
+            document.getElementById('slider-vignette').value = state.vignette;
+            document.getElementById('vignette-readout').textContent = state.vignette.toFixed(2);
+          }
+          if (typeof cfg.depth_strength === 'number') {
+            state.depth = THREE.MathUtils.clamp(cfg.depth_strength, -3, 3);
+            document.getElementById('slider-depth').value = state.depth;
+          }
+          if (typeof cfg.contour_glow === 'number') {
+            state.contourGlow = THREE.MathUtils.clamp(cfg.contour_glow, 0, 1);
+            document.getElementById('slider-glow').value = state.contourGlow;
+          }
+          if (typeof cfg.contrast === 'number') {
+            state.contrast = THREE.MathUtils.clamp(cfg.contrast, 0.5, 2.0);
+            document.getElementById('slider-contrast').value = state.contrast;
+          }
+          if (cfg.fx && typeof cfg.fx.type === 'string') {
+            const validFx = ['none', 'fairy_motes', 'embers', 'stars', 'rain'];
+            if (validFx.includes(cfg.fx.type)) {
+              state.fxType = cfg.fx.type;
+              document.getElementById('select-fx-type').value = state.fxType;
+              buildFxSystem(state.fxType);
+            }
+          }
+          if (typeof cfg.cinema_mode === 'boolean') setCinemaMode(cfg.cinema_mode);
+          const card = state.deck[state.activeCardIndex];
+          if (card && Array.isArray(cfg.layers)) {
+            cfg.layers.forEach((lc, idx) => {
+              const spec = card.layerSpecs[idx];
+              if (!spec) return;
+              if (typeof lc.zNorm === 'number') {
+                spec.zNorm = THREE.MathUtils.clamp(lc.zNorm, -1.5, 1.5);
+              } else if (typeof lc.z === 'number') {
+                // Map banana3 z (2400 far -> 600 near) to zNorm (-1.0 -> +1.0)
+                spec.zNorm = Number(THREE.MathUtils.clamp((1500 - lc.z) / 850, -1.4, 1.4).toFixed(2));
+              }
+              if (typeof lc.blur_sigma === 'number') spec.blur = THREE.MathUtils.clamp(lc.blur_sigma, 0, 4);
+              if (lc.blend_mode === 'additive' || lc.blend_mode === 'normal') spec.blendMode = lc.blend_mode;
+              if (lc.motion_preset) {
+                spec.motion = lc.motion_preset;
+              } else if (lc.motion && typeof lc.motion === 'object') {
+                if (lc.motion.alpha_pulse) spec.motion = 'pulse';
+                else if (lc.motion.rot_deg) spec.motion = 'sway';
+                else if (lc.motion.bob_y || lc.motion.bob_x) spec.motion = 'float';
+                else spec.motion = 'none';
+              }
+            });
+          }
+          syncSlidersUI();
+          updateLayerTransforms();
+          renderLayerListUI();
+          showToast('已导入 scene_config.json 并应用到当前卡片');
+        } catch (err) {
+          showToast('配置解析失败：' + err.message);
+        }
+        e.target.value = '';
+      };
+
+      document.getElementById('btn-record-batch').onclick = async () => {
+        if (state.isRecording) { stopRecording(); return; }
+        const curBatch = Math.floor(state.activeCardIndex / BATCH_SIZE);
+        const batchStart = curBatch * BATCH_SIZE;
+        const batchEnd = Math.min(batchStart + BATCH_SIZE, state.deck.length) - 1;
+        state.recordBatchEndIndex = batchEnd;
+        state.flipped = false; state.targetFlipAngle = 0;
+        await switchToCard(batchStart, false);
+        setAutoPlay(true);
+        startRecording(true);
+      };
+
+      // Drawer & Settings bindings
+      const drawer = document.getElementById('layers-drawer');
+      document.getElementById('btn-toggle-drawer').onclick = () => drawer.classList.toggle('open');
+      document.getElementById('btn-close-drawer').onclick = () => drawer.classList.remove('open');
+
+      document.getElementById('btn-toggle-ui').onclick = () => {
+        state.uiHidden = !state.uiHidden;
+        document.getElementById('bottom-controls').classList.toggle('hidden-ui', state.uiHidden);
+        document.getElementById('icon-eye-open').classList.toggle('hidden', state.uiHidden);
+        document.getElementById('icon-eye-closed').classList.toggle('hidden', !state.uiHidden);
+      };
+
+      document.getElementById('slider-duration').oninput = (e) => {
+        state.cardDuration = parseFloat(e.target.value);
+        document.getElementById('duration-readout').textContent = `${state.cardDuration.toFixed(1)} 秒`;
+      };
+
+      document.getElementById('btn-transition-mode').onclick = () => {
+        state.transitionMode = state.transitionMode === 'flip' ? 'slide' : 'flip';
+        document.getElementById('label-transition').textContent = state.transitionMode === 'flip' ? '3D 翻转切换' : '平滑滑入';
+      };
+
+      document.getElementById('btn-clip-mode').onclick = () => {
+        state.portalClip = !state.portalClip;
+        document.getElementById('label-clip').textContent = state.portalClip ? '盒内视差' : '破框立体';
+        document.getElementById('btn-clip-mode').classList.toggle('active', state.portalClip);
+        updateLayerTransforms();
+      };
+
+      document.getElementById('select-rec-res').onchange = (e) => {
+        state.recResolution = parseInt(e.target.value, 10);
+      };
+      document.getElementById('select-rec-fps').onchange = (e) => {
+        state.recFps = parseInt(e.target.value, 10);
+      };
+
+      // File Inputs & Drag-Drop
+      const dropZone = document.getElementById('drop-zone');
+      const batchInput = document.getElementById('file-input-batch');
+      dropZone.onclick = () => batchInput.click();
+      batchInput.onchange = (e) => { handleBatchImport(e.target.files); e.target.value = ''; };
+
+      ['dragenter', 'dragover'].forEach(ev => {
+        dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add('drop-active'); });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove('drop-active'); });
+      });
+      dropZone.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files?.length) handleBatchImport(e.dataTransfer.files);
+      });
+
+      document.getElementById('btn-upload-back').onclick = () => document.getElementById('file-input-back').click();
+      document.getElementById('file-input-back').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const loaded = await loadImageFromFile(f);
+        if (backMat.map) backMat.map.dispose();
+        backMat.map = loaded.texture;
+        backMat.needsUpdate = true;
+        showToast('已更新自定义卡背');
+        e.target.value = '';
+      };
+
+      document.getElementById('file-input-replace').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        const card = state.deck[state.activeCardIndex];
+        if (!f || !card || state.replaceTargetLayerIdx < 0) return;
+        const loaded = await loadImageFromFile(f);
+        const texList = state.batchTextures.get(card.id);
+        if (texList && texList[state.replaceTargetLayerIdx]) {
+          texList[state.replaceTargetLayerIdx].texture.dispose();
+          texList[state.replaceTargetLayerIdx] = loaded;
+        }
+        card.layerSpecs[state.replaceTargetLayerIdx].name = f.name;
+        card.layerSpecs[state.replaceTargetLayerIdx].file = f;
+        rebuildActiveCardMeshes();
+        showToast(`已替换图层：${f.name}`);
+        e.target.value = '';
+      };
+
+      document.getElementById('btn-reset-demo').onclick = async () => {
+        await loadBuiltInDemoDeck();
+        showToast('已恢复 4 张内置演示卡片');
+      };
+
+      // Modal close & redownload
+      const closeModal = () => {
+        const m = document.getElementById('export-modal');
+        m.classList.add('hidden'); m.classList.remove('flex');
+        document.getElementById('export-video').pause();
+      };
+      document.getElementById('btn-close-modal').onclick = closeModal;
+      document.getElementById('btn-close-modal-2').onclick = closeModal;
+      document.getElementById('btn-redownload').onclick = () => {
+        if (state.lastExportUrl) triggerDownload(state.lastExportUrl, state.lastExportFilename);
+      };
+
+      // =========================================================================
+      // 11. RESPONSIVE CAMERA & MAIN ANIMATION LOOP
+      // =========================================================================
+      let baseCamZ = CAMERA_Z * 1.04;
+      let baseCamY = -0.26;
+      function updateCameraFit() {
+        if (state.isRecording) return;
+        const w = window.innerWidth, h = window.innerHeight;
+        camera.aspect = w / h;
+        const scaleFactor = state.cinemaMode ? (w < 640 ? 0.92 : 0.84) : (w < 640 ? 1.24 : 1.04);
+        baseCamZ = CAMERA_Z * scaleFactor;
+        baseCamY = state.cinemaMode ? 0.0 : (w < 640 ? -0.32 : -0.26);
+        camera.position.set(0, baseCamY, baseCamZ);
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+      window.addEventListener('resize', updateCameraFit);
+
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const t = clock.getElapsedTime();
+
+        // Auto-play sequencing & choreographed showcase
+        if (state.autoPlay && !state.isTransitioning) {
+          state.autoPlayElapsed += dt;
+          const p = Math.min(state.autoPlayElapsed / state.cardDuration, 1);
+          const bar = document.getElementById('active-pill-progress');
+          if (bar) bar.style.width = `${p * 100}%`;
+
+          if (!state.isDragging) {
+            // Smooth cinematic figure-8 showcase tilt
+            const phase = p * Math.PI * 2;
+            state.targetRotY = Math.sin(phase) * MAX_YAW * 0.72;
+            state.targetRotX = Math.sin(phase * 2) * MAX_PITCH * 0.42;
+          }
+
+          if (state.autoPlayElapsed >= state.cardDuration) {
+            if (state.recordSingleLoop) {
+              setAutoPlay(false);
+              stopRecording();
+            } else if (state.recordFullBatch && state.activeCardIndex >= state.recordBatchEndIndex) {
+              setAutoPlay(false);
+              stopRecording();
+            } else {
+              switchToCard(state.activeCardIndex + 1, true, 1);
+            }
+          }
+        } else if (state.motionEnabled && !state.usingGyro && !state.isDragging) {
+          state.targetRotY = Math.sin(t * 0.95) * MAX_YAW * 0.7;
+          state.targetRotX = Math.sin(t * 1.9) * MAX_PITCH * 0.42;
+        }
+
+        // Card transition animation (0.65s)
+        let transRotY = 0;
+        let transPosX = 0;
+        let transScale = 1;
+        if (state.isTransitioning) {
+          state.transProgress += dt / state.transDuration;
+          const p = Math.min(state.transProgress, 1);
+          const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+
+          if (p >= 0.5 && !state.transSwapped) {
+            state.transSwapped = true;
+            state.activeCardIndex = state.pendingCardIndex;
+            rebuildActiveCardMeshes();
+          }
+
+          if (state.transitionMode === 'flip') {
+            transRotY = ease * Math.PI * 2 * state.transDir;
+            transScale = 1 - Math.sin(p * Math.PI) * 0.14;
+          } else {
+            transPosX = p < 0.5
+              ? -ease * 2 * 3.8 * state.transDir
+              : (1 - ease) * 2 * 3.8 * state.transDir;
+            transScale = 1 - Math.sin(p * Math.PI) * 0.08;
+          }
+
+          if (p >= 1) {
+            state.isTransitioning = false;
+            transRotY = 0; transPosX = 0; transScale = 1;
+          }
+        }
+
+        // Smooth spring damping
+        state.currentRotX += (state.targetRotX - state.currentRotX) * 0.1;
+        state.currentRotY += (state.targetRotY - state.currentRotY) * 0.1;
+        state.flipAngle += (state.targetFlipAngle - state.flipAngle) * 0.11;
+
+        // Seamless cycle phase for Cinema Dolly + Per-Layer Living Motion
+        const cyclePhase = state.autoPlay
+          ? (Math.min(state.autoPlayElapsed / state.cardDuration, 1) * Math.PI * 2)
+          : (t * (Math.PI * 2 / state.cardDuration));
+
+        if (state.cinemaMode) {
+          // True 3D camera parallax + Dolly Z breathing (banana3-25d-parallax style)
+          const camX = Math.sin(cyclePhase) * 0.16 + state.currentRotY * 0.35;
+          const camY = baseCamY + Math.sin(cyclePhase * 2) * 0.06 - state.currentRotX * 0.28;
+          const camZ = baseCamZ - (1.0 - Math.cos(cyclePhase)) * 0.24;
+          camera.position.set(camX, camY, camZ);
+          camera.lookAt(0, baseCamY, 0);
+          cardGroup.position.x = transPosX;
+          cardGroup.scale.setScalar(transScale);
+          cardGroup.rotation.x = state.currentRotX * 0.28;
+          cardGroup.rotation.y = state.currentRotY * 0.28 + transRotY;
+        } else {
+          camera.position.set(0, baseCamY, baseCamZ);
+          camera.lookAt(0, baseCamY, 0);
+          cardGroup.position.x = transPosX;
+          cardGroup.scale.setScalar(transScale);
+          cardGroup.rotation.x = state.currentRotX;
+          cardGroup.rotation.y = state.currentRotY + state.flipAngle + transRotY;
+        }
+
+        // Hide front layers when viewing card back
+        const normY = ((cardGroup.rotation.y % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const showingFront = normY < Math.PI * 0.5 || normY > Math.PI * 1.5;
+        layersGroup.visible = showingFront;
+        portalMaskMesh.visible = showingFront;
+        foilMesh.visible = showingFront && !state.cinemaMode;
+        vignetteMesh.visible = showingFront;
+
+        // Update shader uniforms + per-layer living motion
+        foilUniforms.uTilt.value.set(state.currentRotX, state.currentRotY);
+        foilUniforms.uTime.value = t;
+        const activeCard = state.deck[state.activeCardIndex];
+        for (let i = 0; i < activeLayerMeshes.length; i++) {
+          const mesh = activeLayerMeshes[i];
+          const spec = activeCard ? activeCard.layerSpecs[i] : null;
+          const u = mesh.material.uniforms;
+          u.uTilt.value.set(state.currentRotX, state.currentRotY);
+          u.uTime.value = t;
+
+          let mx = 0, my = 0, mrot = 0, aMul = 1.0;
+          if (spec && spec.motion === 'float') {
+            my = Math.sin(cyclePhase * 2 + i * 0.7) * 0.032;
+            mx = Math.cos(cyclePhase + i * 0.5) * 0.012;
+          } else if (spec && spec.motion === 'sway') {
+            mrot = Math.sin(cyclePhase + i * 0.6) * 0.026;
+            // Pivot near bottom center of card
+            const pivotY = -CARD_H * 0.32;
+            mx = Math.sin(mrot) * Math.abs(pivotY);
+            my = (1.0 - Math.cos(mrot)) * Math.abs(pivotY);
+          } else if (spec && spec.motion === 'pulse') {
+            aMul = 0.68 + 0.32 * (0.5 + 0.5 * Math.sin(cyclePhase * 3 + i));
+          }
+          mesh.position.x = mx;
+          mesh.position.y = my;
+          mesh.rotation.z = mrot;
+          u.uAlphaMul.value = aMul;
+        }
+
+        updateFxParticles(t, dt);
+
+        renderer.render(scene, camera);
+
+        // Update recording timer once per second (stream captures directly from WebGL)
+        if (state.isRecording) {
+          updateRecordingTimer();
+        }
+      }
+
+      // Initialize on window load
+      window.onload = async () => {
+        syncSlidersUI();
+        updateCameraFit();
+        await loadBuiltInDemoDeck();
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
