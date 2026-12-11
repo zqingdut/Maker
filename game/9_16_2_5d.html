@@ -286,6 +286,15 @@
         <span class="w-2 h-2 rounded-full bg-[#e9cf72] shadow-[0_0_8px_#e9cf72]"></span>
         <span class="text-xs font-semibold tracking-wide text-white">9:16 视差卡</span>
       </div>
+      <div class="glass-panel px-2.5 py-1 rounded-full flex items-center gap-1.5" data-tip="纯音乐环境氛围音效（轻柔低音量）" title="背景氛围音效">
+        <svg id="icon-audio" class="w-3.5 h-3.5 text-[#e9cf72] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+        <select id="select-ambient-audio" class="bg-transparent text-[11px] font-medium text-gray-200 focus:outline-none cursor-pointer">
+          <option value="off" selected class="bg-[#16181f]">音效关</option>
+          <option value="rain" class="bg-[#16181f]">雨夜微鸣</option>
+          <option value="bass" class="bg-[#16181f]">深空低音</option>
+          <option value="pad" class="bg-[#16181f]">空灵琴韵</option>
+        </select>
+      </div>
       <div id="rec-indicator" class="hidden glass-panel border-red-500/50 bg-red-950/70 px-3 py-1.5 rounded-full flex items-center gap-2">
         <span class="w-2 h-2 rounded-full bg-red-500 rec-dot"></span>
         <span id="rec-timer" class="text-xs font-mono font-semibold text-red-200">录制中 00:00</span>
@@ -312,8 +321,16 @@
       </button>
     </div>
 
-    <!-- Right: Drawer & Hide UI Buttons -->
+    <!-- Right: Vault, Drawer & Hide UI Buttons -->
     <div class="flex items-center gap-2 pointer-events-auto shrink-0">
+      <button id="btn-open-vault"
+        data-tip="打开个人集卡区域，查看、载入或下载已合成保存的卡片" title="个人集卡册"
+        class="tip-bottom tip-right glass-btn px-3 py-2 rounded-full flex items-center gap-1.5 text-xs font-medium text-gray-100">
+        <svg class="w-4 h-4 text-[#e9cf72]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="14" height="18" rx="2"></rect><path d="M7 2h12a2 2 0 0 1 2 2v14"></path></svg>
+        <span class="hidden sm:inline">集卡册</span>
+        <span id="vault-count-badge" class="px-1.5 py-0.5 rounded-full bg-[#e9cf72]/20 text-[#e9cf72] text-[10px] font-mono font-semibold">0</span>
+      </button>
+
       <button id="btn-toggle-drawer"
         data-tip="打开批量导入、图层管理与录制分辨率设置" title="批量导入 / 图层管理"
         class="tip-bottom tip-right glass-btn px-3 py-2 rounded-full flex items-center gap-1.5 text-xs font-medium text-gray-100">
@@ -339,6 +356,15 @@
       </button>
     </div>
   </header>
+
+  <!-- Hold-to-Charge Energy HUD (Only visible while charging) -->
+  <div id="charge-hud" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 hidden pointer-events-none glass-panel border-[#e9cf72]/50 px-4 py-2 rounded-full flex items-center gap-3 shadow-[0_0_24px_rgba(233,207,114,0.28)]">
+    <span class="w-2 h-2 rounded-full bg-[#e9cf72] animate-ping"></span>
+    <span id="charge-label" class="text-xs font-semibold text-[#e9cf72] tracking-wide whitespace-nowrap">聚气中 0%</span>
+    <div class="w-24 h-1.5 rounded-full bg-white/15 overflow-hidden">
+      <div id="charge-bar" class="h-full bg-gradient-to-r from-[#e9cf72] via-cyan-300 to-amber-200 transition-none" style="width:0%"></div>
+    </div>
+  </div>
 
   <!-- Mobile Batch Bar (visible on small screens) -->
   <div id="mobile-batch-bar" class="fixed top-14 left-1/2 -translate-x-1/2 z-20 md:hidden glass-panel rounded-full px-3 py-1 flex items-center gap-2">
@@ -426,6 +452,20 @@
         class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center gap-1.5">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"></rect><circle cx="12" cy="12" r="3"></circle></svg>
         <span id="label-cinema">电影运镜</span>
+      </button>
+
+      <button id="btn-quicksand"
+        data-tip="开启亚克力流麻模式（倾倒卡片触发重力流沙与云母闪粉）" title="流麻模式"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-gray-200 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>
+        <span id="label-quicksand">流麻模式</span>
+      </button>
+
+      <button id="btn-synth-save"
+        data-tip="将当前卡片效果合成并保存到个人集卡册（支持长按卡片聚气）" title="合成并保存"
+        class="glass-btn rounded-xl py-2 px-2.5 text-xs font-medium text-[#e9cf72] border-[#e9cf72]/40 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        <span>合成保存</span>
       </button>
 
       <button id="btn-flip"
@@ -588,6 +628,15 @@
           <span>自定义卡背</span>
         </button>
 
+        <div class="bg-white/[0.04] border border-white/10 rounded-xl px-3 py-2 space-y-1">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-gray-300">氛围音量（轻柔模式）</span>
+            <span id="volume-readout" class="font-mono text-[#e9cf72] font-semibold">15%</span>
+          </div>
+          <input id="slider-volume" type="range" min="0" max="45" step="1" value="15"
+            class="w-full accent-[#e9cf72] h-1 bg-white/15 rounded-lg cursor-pointer" />
+        </div>
+
         <div class="grid grid-cols-2 gap-2">
           <button id="btn-import-config" class="glass-btn rounded-xl py-2 px-2.5 text-[11px] font-medium text-gray-200 flex items-center justify-center gap-1.5">
             <span>导入 scene_config</span>
@@ -647,6 +696,69 @@
     </div>
   </div>
 
+  <!-- Synthesize & Save Card Dialog -->
+  <div id="synth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-[390px] overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
+        <div>
+          <h3 class="text-sm font-semibold text-white">合成卡片 · 收入个人集卡册</h3>
+          <p class="text-[11px] text-gray-400 mt-0.5">保留当前图层、景深、流麻与光效配方</p>
+        </div>
+        <button id="btn-close-synth" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="flex justify-center">
+          <img id="synth-preview-img" src="" alt="卡片预览" class="h-52 aspect-[9/16] rounded-xl object-cover border border-[#e9cf72]/40 shadow-2xl bg-black/60" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-[11px] text-gray-400">卡片名称</label>
+          <input id="synth-title-input" type="text" maxlength="28" placeholder="输入卡片名称..."
+            class="w-full bg-white/[0.06] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#e9cf72]" />
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-[11px] text-gray-400">稀有度标签</label>
+          <div id="synth-rarity-group" class="grid grid-cols-4 gap-1.5">
+            <button data-rarity="SP" class="rarity-opt glass-btn rounded-lg py-1.5 text-xs font-bold text-amber-300">SP</button>
+            <button data-rarity="UR" class="rarity-opt glass-btn active rounded-lg py-1.5 text-xs font-bold text-[#e9cf72]">UR</button>
+            <button data-rarity="SSR" class="rarity-opt glass-btn rounded-lg py-1.5 text-xs font-bold text-purple-300">SSR</button>
+            <button data-rarity="SR" class="rarity-opt glass-btn rounded-lg py-1.5 text-xs font-bold text-sky-300">SR</button>
+          </div>
+        </div>
+      </div>
+      <div class="p-3.5 border-t border-white/10 flex items-center gap-2">
+        <button id="btn-confirm-synth" class="flex-1 glass-btn active rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5">
+          <span>确认合成并保存</span>
+        </button>
+        <button id="btn-cancel-synth" class="glass-btn rounded-xl py-2.5 px-4 text-xs font-medium text-gray-300">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Personal Card Collection Vault Modal -->
+  <div id="vault-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-md p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-[760px] max-h-[84vh] overflow-hidden flex flex-col">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
+        <div>
+          <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+            <span>个人集卡册</span>
+            <span id="vault-modal-count" class="text-[11px] font-mono text-[#e9cf72] bg-[#e9cf72]/15 px-2 py-0.5 rounded-full">0 张收藏</span>
+          </h3>
+          <p class="text-[11px] text-gray-400 mt-0.5">保存在本地浏览器 IndexedDB · 点击任意收藏卡可一键载入 3D 舞台</p>
+        </div>
+        <button id="btn-close-vault" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div id="vault-grid" class="flex-1 overflow-y-auto custom-scroll p-4 grid grid-cols-2 sm:grid-cols-3 gap-3.5"></div>
+      <div class="px-5 py-3 border-t border-white/10 flex items-center justify-between text-[11px] text-gray-400 bg-black/25">
+        <span>提示：在舞台上长按卡片可聚气释放虹光，松手触发流麻散射</span>
+        <button id="btn-vault-synth-now" class="glass-btn active rounded-xl px-3 py-1.5 text-xs font-medium">将当前卡片收入集卡册</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast"
     class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full glass-panel text-xs font-medium text-[#e9cf72] opacity-0 pointer-events-none transition-all duration-300 -translate-y-2 whitespace-nowrap">
@@ -673,8 +785,18 @@
         contrast: 1.00,
         portalClip: true,        // true = 盒内视差, false = 破框立体
         cinemaMode: false,       // true = 满屏电影推拉运镜 (Dolly Z + Parallax)
+        quicksandMode: false,    // true = 亚克力流麻重力闪粉模式
         fxType: 'fairy_motes',   // 'none' | 'fairy_motes' | 'embers' | 'stars' | 'rain'
         vignette: 0.18,          // 0.0 ~ 0.65 radial cinema vignette
+        ambientAudio: 'off',     // 'off' | 'rain' | 'bass' | 'pad'
+        audioVolume: 0.15,       // gentle default volume (0 ~ 0.45)
+
+        // Hold-to-charge gameplay state
+        pointerDownTime: 0,
+        pointerMovedDist: 0,
+        isCharging: false,
+        chargeLevel: 0,          // 0.0 -> 1.0
+        burstFlash: 0,           // 1.0 -> 0.0 decay on release
         transitionMode: 'flip',  // 'flip' (3D翻转切换) | 'slide' (平滑滑入)
         cardDuration: 5.0,       // seconds per card in auto-play
         recResolution: 720,      // 720 (720x1280) | 1080 (1080x1920)
@@ -865,6 +987,9 @@
         uniform vec2 uTilt;
         uniform float uGlow;
         uniform float uTime;
+        uniform float uCharge;
+        uniform float uBurst;
+        uniform float uQuicksand;
         varying vec2 vUv;
 
         vec3 rainbow(float t) {
@@ -877,19 +1002,33 @@
           float band1 = exp(-pow((diag - 0.5 - shift * 0.45) * 4.4, 2.0));
           float band2 = exp(-pow((diag - 0.5 - shift * 0.75 + 0.20) * 8.5, 2.0));
 
-          vec3 holo = rainbow(diag * 1.8 + shift * 1.2 + uTime * 0.06);
+          vec3 holo = rainbow(diag * 1.8 + shift * 1.2 + uTime * (0.06 + uCharge * 0.32));
           float tiltInt = clamp(length(uTilt) * 1.55, 0.14, 0.95);
 
-          vec3 sheen = holo * band1 * 0.20 * tiltInt + vec3(1.0, 0.97, 0.88) * band2 * 0.22 * tiltInt;
+          float acrylicBoost = 1.0 + uQuicksand * 0.42;
+          vec3 sheen = (holo * band1 * 0.20 * tiltInt + vec3(1.0, 0.97, 0.88) * band2 * 0.24 * tiltInt) * acrylicBoost;
 
-          // Luminous tilt-reactive contour rim around card border
-          vec2 d = abs(vUv - 0.5) * 2.0;
-          float border = smoothstep(0.88, 0.995, max(d.x, d.y));
-          vec3 rimColor = mix(vec3(0.35, 0.88, 1.0), mix(vec3(0.95, 0.84, 0.45), holo, 0.55), 0.55);
-          vec3 borderGlow = rimColor * border * uGlow * (0.65 + 0.85 * tiltInt);
+          vec2 p = vUv - 0.5;
+          vec2 d = abs(p) * 2.0;
+          float border = smoothstep(0.86, 0.995, max(d.x, d.y));
+          float innerRim = smoothstep(0.76, 0.98, max(d.x, d.y));
+          float angle = atan(p.y, p.x);
 
-          vec3 color = sheen + borderGlow;
-          float alpha = clamp(length(color) * 0.9, 0.0, 0.72);
+          float beat = 0.5 + 0.5 * sin(uTime * (5.5 + uCharge * 11.0));
+          float sweep = 0.5 + 0.5 * sin(angle * 2.0 - uTime * (4.0 + uCharge * 8.0));
+          float chargePulse = uCharge * (0.55 + 0.85 * beat * (0.5 + 0.5 * sweep));
+
+          vec3 rimColor = mix(vec3(0.35, 0.88, 1.0), mix(vec3(0.98, 0.86, 0.48), holo, 0.55), 0.55);
+          vec3 borderGlow = rimColor * border * (uGlow * (0.65 + 0.85 * tiltInt) + chargePulse * 1.65);
+          borderGlow += mix(vec3(1.0, 0.88, 0.52), holo, 0.45) * innerRim * chargePulse * 0.42;
+
+          float dist = length(p * vec2(1.0, 1.77));
+          float ringPos = (1.0 - uBurst) * 1.35;
+          float ring = exp(-pow((dist - ringPos) * 9.5, 2.0)) * uBurst;
+          vec3 burstCol = mix(vec3(1.0, 0.94, 0.72), holo, 0.5) * (ring * 1.15 + uBurst * border * 1.2);
+
+          vec3 color = sheen + borderGlow + burstCol;
+          float alpha = clamp(length(color) * 0.92, 0.0, 0.88);
           gl_FragColor = vec4(color, alpha);
         }
       `;
@@ -1187,7 +1326,10 @@
       const foilUniforms = {
         uTilt: { value: new THREE.Vector2(0, 0) },
         uGlow: { value: state.contourGlow },
-        uTime: { value: 0 }
+        uTime: { value: 0 },
+        uCharge: { value: 0 },
+        uBurst: { value: 0 },
+        uQuicksand: { value: 0 }
       };
       const foilMesh = new THREE.Mesh(
         makeRoundedPlaneGeo(CARD_W, CARD_H, CARD_RADIUS),
@@ -1384,6 +1526,364 @@
       }
 
       buildFxSystem(state.fxType);
+
+      // Liquid Quicksand Acrylic Glitter System (流麻模式)
+      const QS_COUNT = 340;
+      const qsMeta = [];
+      let qsPoints = null;
+      (function initQuicksandSystem() {
+        const positions = new Float32Array(QS_COUNT * 3);
+        const colors = new Float32Array(QS_COUNT * 3);
+        const sizes = new Float32Array(QS_COUNT);
+        const phases = new Float32Array(QS_COUNT);
+        const palette = [
+          [1.00, 0.88, 0.50],
+          [0.98, 0.96, 0.88],
+          [0.55, 0.92, 1.00],
+          [0.98, 0.72, 0.88],
+          [0.92, 0.76, 0.34]
+        ];
+        for (let i = 0; i < QS_COUNT; i++) {
+          const x = (Math.random() - 0.5) * CARD_W * 0.90;
+          const y = -CARD_H * 0.45 + Math.random() * CARD_H * 0.48;
+          const z = 0.015 + (Math.random() - 0.5) * 0.28;
+          const col = palette[i % palette.length];
+          const baseSize = i % 9 === 0 ? (15 + Math.random() * 10) : (6 + Math.random() * 8);
+          qsMeta.push({
+            x, y, z,
+            vx: (Math.random() - 0.5) * 0.15,
+            vy: (Math.random() - 0.5) * 0.15,
+            mass: 0.65 + Math.random() * 0.75,
+            phase: Math.random() * Math.PI * 2,
+            baseSize
+          });
+          positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = z;
+          colors[i * 3] = col[0]; colors[i * 3 + 1] = col[1]; colors[i * 3 + 2] = col[2];
+          sizes[i] = baseSize;
+          phases[i] = qsMeta[i].phase;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+        geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+        geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+        const mat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: { value: 0 },
+            uTilt: { value: new THREE.Vector2(0, 0) }
+          },
+          vertexShader: `
+            attribute vec3 aColor;
+            attribute float aSize;
+            attribute float aPhase;
+            uniform float uTime;
+            uniform vec2 uTilt;
+            varying vec3 vColor;
+            varying float vSparkle;
+            void main() {
+              vColor = aColor;
+              float glint = 0.42 + 0.58 * pow(max(0.0, sin(aPhase + uTilt.y * 5.0 - uTilt.x * 4.0 + uTime * 2.2)), 2.0);
+              vSparkle = glint;
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              gl_PointSize = aSize * (0.75 + 0.55 * glint) * (6.2 / max(-mv.z, 1.0));
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vColor;
+            varying float vSparkle;
+            void main() {
+              vec2 c = gl_PointCoord - 0.5;
+              float diamond = abs(c.x) + abs(c.y);
+              float circ = length(c) * 2.0;
+              float mask = smoothstep(0.55, 0.25, diamond) * 0.75 + exp(-circ * circ * 4.5) * 0.65;
+              if (mask < 0.04) discard;
+              gl_FragColor = vec4(vColor * (0.65 + 0.85 * vSparkle), clamp(mask * (0.55 + 0.45 * vSparkle), 0.0, 0.95));
+            }
+          `,
+          transparent: true, depthWrite: false, depthTest: false,
+          blending: THREE.AdditiveBlending,
+          stencilWrite: true, stencilRef: 1,
+          stencilFunc: THREE.EqualStencilFunc
+        });
+        qsPoints = new THREE.Points(geo, mat);
+        qsPoints.renderOrder = 46;
+        qsPoints.visible = state.quicksandMode;
+        layersGroup.add(qsPoints);
+      })();
+
+      function impulseQuicksand(strength = 1.6) {
+        for (let i = 0; i < qsMeta.length; i++) {
+          const p = qsMeta[i];
+          const ang = Math.atan2(p.y, p.x) + (Math.random() - 0.5) * 0.9;
+          const spd = (0.45 + Math.random() * 1.1) * strength;
+          p.vx += Math.cos(ang) * spd;
+          p.vy += Math.sin(ang) * spd + 0.55 * strength;
+        }
+      }
+
+      function updateQuicksand(dt, t) {
+        if (!qsPoints) return;
+        qsPoints.visible = state.quicksandMode;
+        if (!state.quicksandMode) return;
+
+        qsPoints.material.uniforms.uTime.value = t;
+        qsPoints.material.uniforms.uTilt.value.set(state.currentRotX, state.currentRotY);
+
+        const gx = Math.sin(state.currentRotY) * 2.2;
+        const gy = -0.85 - Math.sin(state.currentRotX) * 2.1;
+        const limX = CARD_W * 0.465;
+        const limY = CARD_H * 0.468;
+        const pos = qsPoints.geometry.attributes.position;
+
+        for (let i = 0; i < qsMeta.length; i++) {
+          const p = qsMeta[i];
+          const swirlX = Math.sin(t * 1.4 + p.phase) * 0.14;
+          const swirlY = Math.cos(t * 1.1 + p.phase * 1.3) * 0.08;
+          p.vx = (p.vx + (gx * p.mass + swirlX) * dt) * Math.pow(0.28, dt);
+          p.vy = (p.vy + (gy * p.mass + swirlY) * dt) * Math.pow(0.28, dt);
+
+          if (state.isCharging && state.chargeLevel > 0.05) {
+            p.vx += (-p.x * 1.4 - p.y * 0.6) * state.chargeLevel * dt;
+            p.vy += (-p.y * 1.4 + p.x * 0.6 + 0.9) * state.chargeLevel * dt;
+          }
+
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+
+          if (p.x < -limX) { p.x = -limX; p.vx = Math.abs(p.vx) * 0.32; }
+          if (p.x > limX)  { p.x = limX;  p.vx = -Math.abs(p.vx) * 0.32; }
+          if (p.y < -limY) { p.y = -limY; p.vy = Math.abs(p.vy) * 0.22; }
+          if (p.y > limY)  { p.y = limY;  p.vy = -Math.abs(p.vy) * 0.22; }
+
+          pos.setXYZ(i, p.x, p.y, p.z);
+        }
+        pos.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 5B. PROCEDURAL WEBAUDIO AMBIENT SOUND ENGINE (Gentle Low-Volume Synthesis)
+      // =========================================================================
+      const audioEngine = {
+        ctx: null,
+        masterGain: null,
+        activeNodes: [],
+        padTimer: null,
+        chargeOsc: null,
+        chargeGain: null,
+
+        ensureCtx() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            this.ctx = new AC();
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = state.audioVolume;
+            this.masterGain.connect(this.ctx.destination);
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return true;
+        },
+
+        setVolume(vol) {
+          state.audioVolume = vol;
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.08);
+          }
+        },
+
+        stopAmbient() {
+          if (this.padTimer) { clearInterval(this.padTimer); this.padTimer = null; }
+          this.activeNodes.forEach(n => {
+            try { if (n.stop) n.stop(); } catch (_) {}
+            try { if (n.disconnect) n.disconnect(); } catch (_) {}
+          });
+          this.activeNodes = [];
+        },
+
+        setMode(mode) {
+          state.ambientAudio = mode;
+          this.stopAmbient();
+          if (mode === 'off') return;
+          if (!this.ensureCtx()) return;
+          const ctx = this.ctx;
+          const now = ctx.currentTime;
+
+          if (mode === 'rain') {
+            const bufLen = ctx.sampleRate * 3;
+            const buf = ctx.createBuffer(2, bufLen, ctx.sampleRate);
+            for (let ch = 0; ch < 2; ch++) {
+              const out = buf.getChannelData(ch);
+              let b0 = 0, b1 = 0, b2 = 0;
+              for (let i = 0; i < bufLen; i++) {
+                const white = Math.random() * 2 - 1;
+                b0 = 0.997 * b0 + white * 0.029;
+                b1 = 0.985 * b1 + white * 0.032;
+                b2 = 0.950 * b2 + white * 0.048;
+                out[i] = (b0 + b1 + b2 + white * 0.015) * 0.35;
+              }
+            }
+            const noise = ctx.createBufferSource();
+            noise.buffer = buf; noise.loop = true;
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 1150;
+            const hp = ctx.createBiquadFilter();
+            hp.type = 'highpass'; hp.frequency.value = 180;
+            const nGain = ctx.createGain();
+            nGain.gain.setValueAtTime(0.001, now);
+            nGain.gain.linearRampToValueAtTime(0.65, now + 1.2);
+            noise.connect(hp); hp.connect(lp); lp.connect(nGain); nGain.connect(this.masterGain);
+            noise.start();
+
+            const sub = ctx.createOscillator();
+            sub.type = 'sine'; sub.frequency.value = 55;
+            const subG = ctx.createGain(); subG.gain.value = 0.14;
+            sub.connect(subG); subG.connect(this.masterGain);
+            sub.start();
+            this.activeNodes.push(noise, hp, lp, nGain, sub, subG);
+          } else if (mode === 'bass') {
+            const freqs = [46, 69, 92];
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 140; lp.Q.value = 2.2;
+            const lfo = ctx.createOscillator();
+            lfo.type = 'sine'; lfo.frequency.value = 0.14;
+            const lfoGain = ctx.createGain(); lfoGain.gain.value = 55;
+            lfo.connect(lfoGain); lfoGain.connect(lp.frequency);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.linearRampToValueAtTime(0.55, now + 1.4);
+            lp.connect(g); g.connect(this.masterGain);
+            lfo.start();
+            this.activeNodes.push(lp, lfo, lfoGain, g);
+            freqs.forEach((f, idx) => {
+              const o = ctx.createOscillator();
+              o.type = idx === 0 ? 'sine' : 'triangle';
+              o.frequency.value = f;
+              const og = ctx.createGain();
+              og.gain.value = idx === 0 ? 0.45 : (idx === 1 ? 0.22 : 0.12);
+              o.connect(og); og.connect(lp);
+              o.start();
+              this.activeNodes.push(o, og);
+            });
+          } else if (mode === 'pad') {
+            const notes = [196.0, 220.0, 261.63, 293.66, 329.63, 392.0, 440.0];
+            const triggerNote = () => {
+              if (!this.ctx || state.ambientAudio !== 'pad') return;
+              const t0 = this.ctx.currentTime;
+              const f = notes[Math.floor(Math.random() * notes.length)];
+              const osc = this.ctx.createOscillator();
+              osc.type = 'sine'; osc.frequency.value = f;
+              const osc2 = this.ctx.createOscillator();
+              osc2.type = 'triangle'; osc2.frequency.value = f * 0.5;
+              const flt = this.ctx.createBiquadFilter();
+              flt.type = 'lowpass'; flt.frequency.value = 680;
+              const env = this.ctx.createGain();
+              env.gain.setValueAtTime(0.0001, t0);
+              env.gain.linearRampToValueAtTime(0.18, t0 + 1.4);
+              env.gain.exponentialRampToValueAtTime(0.0001, t0 + 5.2);
+              osc.connect(flt); osc2.connect(flt); flt.connect(env); env.connect(this.masterGain);
+              osc.start(t0); osc2.start(t0);
+              osc.stop(t0 + 5.4); osc2.stop(t0 + 5.4);
+            };
+            triggerNote();
+            this.padTimer = setInterval(triggerNote, 2600);
+          }
+        },
+
+        updateChargeTone(level) {
+          if (state.ambientAudio === 'off' || state.audioVolume <= 0.005) return;
+          if (!this.ensureCtx()) return;
+          const ctx = this.ctx;
+          if (level > 0.02) {
+            if (!this.chargeOsc) {
+              this.chargeOsc = ctx.createOscillator();
+              this.chargeOsc.type = 'sine';
+              this.chargeGain = ctx.createGain();
+              this.chargeGain.gain.value = 0.001;
+              this.chargeOsc.connect(this.chargeGain);
+              this.chargeGain.connect(this.masterGain);
+              this.chargeOsc.start();
+            }
+            this.chargeOsc.frequency.setTargetAtTime(140 + level * 220, ctx.currentTime, 0.05);
+            this.chargeGain.gain.setTargetAtTime(0.28 * level, ctx.currentTime, 0.06);
+          } else if (this.chargeOsc) {
+            try {
+              this.chargeGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06);
+              const oldOsc = this.chargeOsc;
+              setTimeout(() => { try { oldOsc.stop(); oldOsc.disconnect(); } catch (_) {} }, 160);
+            } catch (_) {}
+            this.chargeOsc = null;
+            this.chargeGain = null;
+          }
+        },
+
+        playBurstChime() {
+          if (state.ambientAudio === 'off' || state.audioVolume <= 0.005) return;
+          if (!this.ensureCtx()) return;
+          const ctx = this.ctx;
+          const t0 = ctx.currentTime;
+          [523.25, 659.25, 783.99].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t0 + i * 0.035);
+            g.gain.linearRampToValueAtTime(0.22 / (i + 1), t0 + i * 0.035 + 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35);
+            osc.connect(g); g.connect(this.masterGain);
+            osc.start(t0 + i * 0.035);
+            osc.stop(t0 + 1.45);
+          });
+        }
+      };
+
+      // =========================================================================
+      // 5C. PERSONAL CARD VAULT (IndexedDB Persistence for Synthesized Cards)
+      // =========================================================================
+      const vaultDB = {
+        dbName: 'HoloCardVaultDB',
+        storeName: 'cards',
+        open() {
+          return new Promise((resolve, reject) => {
+            const req = indexedDB.open(this.dbName, 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(this.storeName)) {
+                db.createObjectStore(this.storeName, { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+        },
+        async getAll() {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readonly');
+            const req = tx.objectStore(this.storeName).getAll();
+            req.onsuccess = () => resolve((req.result || []).sort((a, b) => b.createdAt - a.createdAt));
+            req.onerror = () => reject(req.error);
+          });
+        },
+        async put(item) {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).put(item);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        },
+        async remove(id) {
+          const db = await this.open();
+          return new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).delete(id);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        }
+      };
 
       const sharedPlaneGeo = new THREE.PlaneGeometry(CARD_W, CARD_H);
       let activeLayerMeshes = [];
@@ -1878,7 +2378,8 @@
         el.style.aspectRatio = '9 / 16';
         el.style.objectFit = 'contain';
         camera.aspect = 9 / 16;
-        baseCamZ = state.cinemaMode ? 5.65 : 6.75;
+        const recFill = state.cinemaMode ? 0.98 : 0.86;
+        baseCamZ = CARD_H / (2 * TAN_HALF_FOV * recFill);
         baseCamY = 0;
         camera.position.set(0, 0, baseCamZ);
         camera.updateProjectionMatrix();
@@ -2029,13 +2530,19 @@
         state.dragStartY = e.clientY;
         state.dragBaseRotX = state.targetRotX;
         state.dragBaseRotY = state.targetRotY;
+        state.pointerDownTime = performance.now();
+        state.pointerMovedDist = 0;
         container.setPointerCapture(e.pointerId);
       });
 
       container.addEventListener('pointermove', (e) => {
         if (state.isDragging) {
-          const dx = (e.clientX - state.dragStartX) / (window.innerWidth * 0.45);
-          const dy = (e.clientY - state.dragStartY) / (window.innerHeight * 0.45);
+          const rawDx = e.clientX - state.dragStartX;
+          const rawDy = e.clientY - state.dragStartY;
+          state.pointerMovedDist = Math.max(state.pointerMovedDist, Math.hypot(rawDx, rawDy));
+          if (state.pointerMovedDist > 16) state.isCharging = false;
+          const dx = rawDx / (window.innerWidth * 0.45);
+          const dy = rawDy / (window.innerHeight * 0.45);
           state.targetRotY = THREE.MathUtils.clamp(state.dragBaseRotY + dx * MAX_YAW * 1.4, -MAX_YAW, MAX_YAW);
           state.targetRotX = THREE.MathUtils.clamp(state.dragBaseRotX + dy * MAX_PITCH * 1.4, -MAX_PITCH, MAX_PITCH);
         } else if (!state.motionEnabled && !state.autoPlay && e.pointerType === 'mouse') {
@@ -2046,7 +2553,18 @@
         }
       });
 
-      const endDrag = () => { state.isDragging = false; };
+      const endDrag = () => {
+        if (state.chargeLevel >= 0.40) {
+          state.burstFlash = 1.0;
+          impulseQuicksand(1.8 + state.chargeLevel * 1.4);
+          audioEngine.playBurstChime();
+          if (state.chargeLevel >= 0.92) showToast('满格聚气释放 · 虹光爆发！');
+        }
+        state.isDragging = false;
+        state.isCharging = false;
+        audioEngine.updateChargeTone(0);
+        document.getElementById('charge-hud').classList.add('hidden');
+      };
       container.addEventListener('pointerup', endDrag);
       container.addEventListener('pointercancel', endDrag);
       container.addEventListener('dblclick', () => {
@@ -2183,6 +2701,241 @@
         setAutoPlay(true);
         startRecording(false, true);
       };
+
+      function setQuicksandMode(enabled) {
+        state.quicksandMode = enabled;
+        document.getElementById('btn-quicksand').classList.toggle('active', enabled);
+        document.getElementById('label-quicksand').textContent = enabled ? '关闭流麻' : '流麻模式';
+        foilUniforms.uQuicksand.value = enabled ? 1.0 : 0.0;
+        if (qsPoints) qsPoints.visible = enabled;
+        if (enabled) impulseQuicksand(1.4);
+      }
+      document.getElementById('btn-quicksand').onclick = () => {
+        setQuicksandMode(!state.quicksandMode);
+        showToast(state.quicksandMode ? '已开启流麻模式 · 倾斜或长按可搅动流沙' : '已关闭流麻模式');
+      };
+
+      document.getElementById('select-ambient-audio').onchange = (e) => {
+        audioEngine.setMode(e.target.value);
+        const labels = { off: '背景音效已关闭', rain: '已开启：雨夜微鸣', bass: '已开启：深空低音', pad: '已开启：空灵琴韵' };
+        showToast(labels[e.target.value] || '音效已更新');
+      };
+
+      document.getElementById('slider-volume').oninput = (e) => {
+        const pct = parseInt(e.target.value, 10);
+        document.getElementById('volume-readout').textContent = `${pct}%`;
+        audioEngine.setVolume(pct / 100);
+      };
+
+      let pendingSynthSnapshot = '';
+      let pendingSynthRarity = 'UR';
+
+      function captureCardSnapshot() {
+        renderer.render(scene, camera);
+        const srcCanvas = renderer.domElement;
+        const sw = srcCanvas.width, sh = srcCanvas.height;
+        const outW = 540, outH = 960;
+        const c = document.createElement('canvas');
+        c.width = outW; c.height = outH;
+        const ctx = c.getContext('2d');
+        const targetAspect = 9 / 16;
+        let cropW, cropH;
+        if (sw / sh > targetAspect) { cropH = sh; cropW = sh * targetAspect; }
+        else { cropW = sw; cropH = sw / targetAspect; }
+        const sx = (sw - cropW) * 0.5;
+        const sy = (sh - cropH) * 0.5;
+        ctx.fillStyle = '#0b0d13';
+        ctx.fillRect(0, 0, outW, outH);
+        ctx.drawImage(srcCanvas, sx, sy, cropW, cropH, 0, 0, outW, outH);
+        return c.toDataURL('image/png', 0.92);
+      }
+
+      function openSynthDialog() {
+        const card = state.deck[state.activeCardIndex];
+        if (!card) return;
+        pendingSynthSnapshot = captureCardSnapshot();
+        document.getElementById('synth-preview-img').src = pendingSynthSnapshot;
+        document.getElementById('synth-title-input').value = card.title || '我的全息视差卡';
+        const m = document.getElementById('synth-modal');
+        m.classList.remove('hidden'); m.classList.add('flex');
+      }
+
+      document.getElementById('btn-synth-save').onclick = openSynthDialog;
+      document.getElementById('btn-vault-synth-now').onclick = () => {
+        closeVaultModal();
+        openSynthDialog();
+      };
+
+      const closeSynthModal = () => {
+        const m = document.getElementById('synth-modal');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      };
+      document.getElementById('btn-close-synth').onclick = closeSynthModal;
+      document.getElementById('btn-cancel-synth').onclick = closeSynthModal;
+
+      document.querySelectorAll('.rarity-opt').forEach(btn => {
+        btn.onclick = () => {
+          pendingSynthRarity = btn.dataset.rarity;
+          document.querySelectorAll('.rarity-opt').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        };
+      });
+
+      document.getElementById('btn-confirm-synth').onclick = async () => {
+        const card = state.deck[state.activeCardIndex];
+        if (!card) return;
+        const title = (document.getElementById('synth-title-input').value || card.title || '全息收藏卡').trim();
+        const savedLayers = card.layerSpecs.map(s => ({
+          name: s.name,
+          fileBlob: s.file || null,
+          visible: s.visible,
+          isOpaque: s.isOpaque,
+          zNorm: s.zNorm,
+          blur: s.blur || 0,
+          motion: s.motion || 'none',
+          blendMode: s.blendMode || 'normal'
+        }));
+        const record = {
+          id: `card_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          title,
+          rarity: pendingSynthRarity,
+          createdAt: Date.now(),
+          snapshot: pendingSynthSnapshot,
+          isDemo: !!card.isDemo,
+          demoIndex: card.demoIndex,
+          settings: {
+            depth: state.depth,
+            contourGlow: state.contourGlow,
+            contrast: state.contrast,
+            fxType: state.fxType,
+            vignette: state.vignette,
+            quicksandMode: state.quicksandMode,
+            cinemaMode: state.cinemaMode
+          },
+          layers: savedLayers
+        };
+        try {
+          await vaultDB.put(record);
+          await refreshVaultUI();
+          closeSynthModal();
+          showToast(`已合成「${title}」[${pendingSynthRarity}] 并存入集卡册`);
+        } catch (err) {
+          showToast('保存失败：' + err.message);
+        }
+      };
+
+      async function loadVaultCardToStage(rec) {
+        const newCard = {
+          id: state.nextCardId++,
+          title: rec.title,
+          isDemo: !!rec.isDemo,
+          demoIndex: rec.demoIndex ?? 0,
+          layerSpecs: rec.layers.map(l => ({
+            name: l.name,
+            file: l.fileBlob || null,
+            visible: l.visible !== false,
+            isOpaque: !!l.isOpaque,
+            zNorm: l.zNorm ?? 0,
+            blur: l.blur || 0,
+            motion: l.motion || 'none',
+            blendMode: l.blendMode || 'normal'
+          }))
+        };
+        state.deck.push(newCard);
+        const newIdx = state.deck.length - 1;
+        state.loadedBatchIndex = -1;
+        await switchToCard(newIdx, false);
+        if (rec.settings) {
+          state.depth = rec.settings.depth ?? state.depth;
+          state.contourGlow = rec.settings.contourGlow ?? state.contourGlow;
+          state.contrast = rec.settings.contrast ?? state.contrast;
+          state.vignette = rec.settings.vignette ?? state.vignette;
+          document.getElementById('slider-depth').value = state.depth;
+          document.getElementById('slider-glow').value = state.contourGlow;
+          document.getElementById('slider-contrast').value = state.contrast;
+          document.getElementById('slider-vignette').value = state.vignette;
+          document.getElementById('vignette-readout').textContent = state.vignette.toFixed(2);
+          if (rec.settings.fxType) {
+            state.fxType = rec.settings.fxType;
+            document.getElementById('select-fx-type').value = state.fxType;
+            buildFxSystem(state.fxType);
+          }
+          setQuicksandMode(!!rec.settings.quicksandMode);
+          setCinemaMode(!!rec.settings.cinemaMode);
+          syncSlidersUI();
+          updateLayerTransforms();
+        }
+        document.getElementById('deck-total-badge').textContent = `共 ${state.deck.length} 张卡片`;
+        closeVaultModal();
+        showToast(`已从集卡册载入「${rec.title}」`);
+      }
+
+      async function refreshVaultUI() {
+        let items = [];
+        try { items = await vaultDB.getAll(); } catch (_) { items = []; }
+        document.getElementById('vault-count-badge').textContent = items.length;
+        document.getElementById('vault-modal-count').textContent = `${items.length} 张收藏`;
+        const grid = document.getElementById('vault-grid');
+        grid.innerHTML = '';
+        if (items.length === 0) {
+          grid.innerHTML = `
+            <div class="col-span-full py-12 text-center space-y-2">
+              <p class="text-sm font-medium text-gray-300">个人集卡册还是空的</p>
+              <p class="text-xs text-gray-500">调好景深、流麻与光效后，点击底部「合成保存」即可收入这里</p>
+            </div>`;
+          return;
+        }
+        const rarityColors = {
+          SP: 'bg-amber-400/25 text-amber-200 border-amber-300/50',
+          UR: 'bg-[#e9cf72]/25 text-[#e9cf72] border-[#e9cf72]/55',
+          SSR: 'bg-purple-500/25 text-purple-200 border-purple-400/50',
+          SR: 'bg-sky-500/25 text-sky-200 border-sky-400/50'
+        };
+        items.forEach(rec => {
+          const el = document.createElement('div');
+          el.className = 'rounded-xl bg-white/[0.04] border border-white/10 overflow-hidden flex flex-col hover:border-[#e9cf72]/50 transition';
+          const dt = new Date(rec.createdAt);
+          const dateStr = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+          el.innerHTML = `
+            <div class="relative aspect-[9/16] bg-black/60 overflow-hidden cursor-pointer vault-load-trigger">
+              <img src="${rec.snapshot}" alt="${rec.title}" class="w-full h-full object-cover" />
+              <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded text-[10px] font-bold border backdrop-blur-md ${rarityColors[rec.rarity] || rarityColors.UR}">${rec.rarity || 'UR'}</span>
+              ${rec.settings?.quicksandMode ? '<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[10px] bg-black/55 text-amber-200 border border-amber-300/30">流麻</span>' : ''}
+            </div>
+            <div class="p-2.5 space-y-2">
+              <div>
+                <div class="text-xs font-semibold text-white truncate" title="${rec.title}">${rec.title}</div>
+                <div class="text-[10px] text-gray-500 mt-0.5">${rec.layers?.length || 4} 层 · ${dateStr}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button class="vault-load-btn flex-1 glass-btn active rounded-lg py-1 text-[11px] font-medium">载入舞台</button>
+                <button class="vault-dl-btn glass-btn rounded-lg px-2 py-1 text-[11px] text-gray-200" title="下载合成卡片PNG">存图</button>
+                <button class="vault-del-btn glass-btn rounded-lg px-2 py-1 text-[11px] text-red-300" title="删除">删</button>
+              </div>
+            </div>`;
+          el.querySelector('.vault-load-trigger').onclick = () => loadVaultCardToStage(rec);
+          el.querySelector('.vault-load-btn').onclick = () => loadVaultCardToStage(rec);
+          el.querySelector('.vault-dl-btn').onclick = () => triggerDownload(rec.snapshot, `${rec.title}-${rec.rarity || 'UR'}.png`);
+          el.querySelector('.vault-del-btn').onclick = async () => {
+            await vaultDB.remove(rec.id);
+            await refreshVaultUI();
+            showToast(`已从集卡册移除「${rec.title}」`);
+          };
+          grid.appendChild(el);
+        });
+      }
+
+      const openVaultModal = async () => {
+        await refreshVaultUI();
+        const m = document.getElementById('vault-modal');
+        m.classList.remove('hidden'); m.classList.add('flex');
+      };
+      const closeVaultModal = () => {
+        const m = document.getElementById('vault-modal');
+        m.classList.add('hidden'); m.classList.remove('flex');
+      };
+      document.getElementById('btn-open-vault').onclick = openVaultModal;
+      document.getElementById('btn-close-vault').onclick = closeVaultModal;
 
       document.getElementById('select-fx-type').onchange = (e) => {
         state.fxType = e.target.value;
@@ -2417,15 +3170,20 @@
       // =========================================================================
       // 11. RESPONSIVE CAMERA & MAIN ANIMATION LOOP
       // =========================================================================
-      let baseCamZ = CAMERA_Z * 1.04;
-      let baseCamY = -0.26;
+      const TAN_HALF_FOV = Math.tan(THREE.MathUtils.degToRad(18)); // fov = 36 deg
+      let baseCamZ = 6.44;
+      let baseCamY = -0.08;
       function updateCameraFit() {
         if (state.isRecording) return;
         const w = window.innerWidth, h = window.innerHeight;
-        camera.aspect = w / h;
-        const scaleFactor = state.cinemaMode ? (w < 640 ? 0.92 : 0.84) : (w < 640 ? 1.24 : 1.04);
-        baseCamZ = CAMERA_Z * scaleFactor;
-        baseCamY = state.cinemaMode ? 0.0 : (w < 640 ? -0.32 : -0.26);
+        const aspect = w / h;
+        camera.aspect = aspect;
+        // Card occupies ~86% of viewport (and ~96% in full-bleed cinema mode)
+        const targetFill = state.cinemaMode ? 0.96 : 0.86;
+        const zForH = CARD_H / (2 * TAN_HALF_FOV * targetFill);
+        const zForW = CARD_W / (2 * TAN_HALF_FOV * aspect * targetFill);
+        baseCamZ = Math.max(zForH, zForW);
+        baseCamY = state.cinemaMode ? 0.0 : (w < 640 ? -0.06 : -0.08);
         camera.position.set(0, baseCamY, baseCamZ);
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
@@ -2538,9 +3296,35 @@
         foilMesh.visible = showingFront && !state.cinemaMode;
         vignetteMesh.visible = showingFront;
 
+        // Hold-to-charge progression (after 180ms still press)
+        if (state.isDragging && state.pointerMovedDist <= 16 && (performance.now() - state.pointerDownTime) > 180) {
+          state.isCharging = true;
+        }
+        if (state.isCharging) {
+          state.chargeLevel = Math.min(1.0, state.chargeLevel + dt * 0.62);
+          const hud = document.getElementById('charge-hud');
+          hud.classList.remove('hidden');
+          const pct = Math.round(state.chargeLevel * 100);
+          document.getElementById('charge-label').textContent = pct >= 100 ? '聚气已满 · 松手爆发！' : `聚气中 ${pct}%`;
+          document.getElementById('charge-bar').style.width = `${pct}%`;
+          audioEngine.updateChargeTone(state.chargeLevel);
+          const vib = state.chargeLevel * state.chargeLevel * 0.015;
+          cardGroup.position.x += Math.sin(t * 58.0) * vib;
+          cardGroup.position.y = Math.cos(t * 67.0) * vib;
+        } else {
+          state.chargeLevel = Math.max(0.0, state.chargeLevel - dt * 2.4);
+          cardGroup.position.y = 0;
+        }
+        if (state.burstFlash > 0) {
+          state.burstFlash = Math.max(0.0, state.burstFlash - dt * 1.45);
+        }
+
         // Update shader uniforms + per-layer living motion
         foilUniforms.uTilt.value.set(state.currentRotX, state.currentRotY);
         foilUniforms.uTime.value = t;
+        foilUniforms.uCharge.value = state.chargeLevel;
+        foilUniforms.uBurst.value = state.burstFlash;
+        foilUniforms.uQuicksand.value = state.quicksandMode ? 1.0 : 0.0;
         const activeCard = state.deck[state.activeCardIndex];
         for (let i = 0; i < activeLayerMeshes.length; i++) {
           const mesh = activeLayerMeshes[i];
@@ -2569,6 +3353,7 @@
         }
 
         updateFxParticles(t, dt);
+        updateQuicksand(dt, t);
 
         renderer.render(scene, camera);
 
@@ -2583,6 +3368,7 @@
         syncSlidersUI();
         updateCameraFit();
         await loadBuiltInDemoDeck();
+        refreshVaultUI();
         animate();
       };
     })();
