@@ -911,6 +911,83 @@
     filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
   }
 
+
+  /* === P0/P1 Multi-Screen Responsive Layout (iPhone SE & Landscape) === */
+  @media (max-height: 700px) and (orientation: portrait) {
+    #scene-container {
+      min-height: 195px !important;
+      flex: 1 1 48% !important;
+    }
+    #mid-strip {
+      padding: 3px 8px !important;
+      gap: 3px !important;
+    }
+    .hero-hp-track {
+      width: 102px !important;
+      height: 23px !important;
+    }
+    .garrison-btn {
+      padding: 2px 5px !important;
+    }
+    .gar-badge-ic {
+      width: 20px !important;
+      height: 20px !important;
+    }
+    #board-section {
+      padding: 3px 8px 3px !important;
+    }
+    #board-frame {
+      width: min(64vw, 32vh, 214px) !important;
+      height: min(64vw, 32vh, 214px) !important;
+      padding: 3px !important;
+    }
+    #skill-bar {
+      padding: 3px 8px 5px !important;
+      gap: 6px !important;
+    }
+    .skill-btn {
+      padding: 4px 5px !important;
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 520px) {
+    #game-shell {
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      display: grid !important;
+      grid-template-columns: 1.52fr 1fr;
+      grid-template-rows: auto 1fr auto;
+    }
+    #scene-container:not(.full-bg) {
+      grid-column: 1;
+      grid-row: 1 / 4;
+      min-height: 0 !important;
+      height: 100% !important;
+    }
+    #mid-strip {
+      grid-column: 2;
+      grid-row: 1;
+      padding: 3px 8px !important;
+    }
+    #board-section {
+      grid-column: 2;
+      grid-row: 2;
+      padding: 2px 6px !important;
+      min-height: 0;
+    }
+    #board-frame {
+      width: min(36vw, 56vh, 220px) !important;
+      height: min(36vw, 56vh, 220px) !important;
+      padding: 3px !important;
+    }
+    #skill-bar {
+      grid-column: 2;
+      grid-row: 3;
+      padding: 3px 6px 5px !important;
+      gap: 5px !important;
+    }
+  }
+
 </style>
 </head>
 <body>
@@ -1144,13 +1221,16 @@
       this.bgmGain = null;
       this.sfxGain = null;
       this.muted = false;
+      this.isDucked = false;
       this.bgmMode = 'title';
       this.bgmTimer = null;
       this.bgmStep = 0;
+      this.nextNoteTime = 0;
+      this.scheduleAheadTime = 0.14;
+      this.lookaheadMs = 40;
       this.bgmRunning = false;
       this.scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
 
-      // Auto-unlock & start title BGM on first user gesture
       const startOnce = () => {
         this.unlock();
         if (!this.bgmRunning) this.playBGM(this.bgmMode || 'title');
@@ -1159,6 +1239,18 @@
       };
       window.addEventListener('pointerdown', startOnce, { passive: true });
       window.addEventListener('keydown', startOnce, { passive: true });
+
+      // Background tab suspend/resume to save battery and prevent audio burst
+      document.addEventListener('visibilitychange', () => {
+        if (!this.ctx) return;
+        if (document.hidden) {
+          if (this.ctx.state === 'running') this.ctx.suspend();
+        } else if (!this.muted) {
+          this.ctx.resume().then(() => {
+            this.nextNoteTime = this.ctx.currentTime + 0.06;
+          }).catch(() => {});
+        }
+      });
     }
     unlock() {
       if (!this.ctx) {
@@ -1170,7 +1262,7 @@
           this.master.connect(this.ctx.destination);
 
           this.bgmGain = this.ctx.createGain();
-          this.bgmGain.gain.value = 0.28;
+          this.bgmGain.gain.value = this.isDucked ? 0.08 : 0.28;
           this.bgmGain.connect(this.master);
 
           this.sfxGain = this.ctx.createGain();
@@ -1178,7 +1270,12 @@
           this.sfxGain.connect(this.master);
         }
       }
-      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx && this.ctx.state === 'suspended' && !document.hidden) {
+        this.ctx.resume().catch(() => {});
+      }
+      if (this.ctx && this.bgmRunning && !this.bgmTimer) {
+        this._startScheduler();
+      }
     }
     toggle() {
       this.muted = !this.muted;
@@ -1190,133 +1287,146 @@
       if (!this.muted) {
         this.unlock();
         if (!this.bgmRunning) this.playBGM(this.bgmMode || 'title');
+        else if (this.ctx) this.nextNoteTime = this.ctx.currentTime + 0.06;
       }
     }
     setPausedDuck(isPaused) {
+      this.isDucked = !!isPaused;
       if (this.bgmGain && this.ctx) {
-        this.bgmGain.gain.setTargetAtTime(isPaused ? 0.08 : 0.28, this.ctx.currentTime, 0.08);
+        this.bgmGain.gain.setTargetAtTime(this.isDucked ? 0.07 : 0.28, this.ctx.currentTime, 0.07);
       }
     }
-    // Guzheng / Pipa plucked string synthesizer
-    pluck(freq, dur = 0.55, vol = 0.16, bright = 1800) {
+    // Guzheng / Pipa plucked string scheduled at exact Web Audio timestamp `when`
+    pluck(freq, dur = 0.55, vol = 0.16, bright = 1800, when = null) {
       if (!this.ctx || !this.bgmGain || this.muted) return;
-      const now = this.ctx.currentTime;
+      const t = when != null ? when : this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const osc2 = this.ctx.createOscillator();
       const filt = this.ctx.createBiquadFilter();
       const g = this.ctx.createGain();
+      const g2 = this.ctx.createGain();
       osc.type = 'triangle';
       osc2.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, now);
-      osc2.frequency.setValueAtTime(freq * 2, now);
+      osc.frequency.setValueAtTime(freq, t);
+      osc2.frequency.setValueAtTime(freq * 2, t);
       filt.type = 'lowpass';
-      filt.frequency.setValueAtTime(bright, now);
-      filt.frequency.exponentialRampToValueAtTime(340, now + dur);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(vol, now + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      filt.frequency.setValueAtTime(bright, t);
+      filt.frequency.exponentialRampToValueAtTime(340, t + dur);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      g2.gain.value = 0.22;
       osc.connect(filt);
-      const g2 = this.ctx.createGain(); g2.gain.value = 0.22;
       osc2.connect(g2); g2.connect(filt);
       filt.connect(g);
       g.connect(this.bgmGain);
-      osc.start(now); osc2.start(now);
-      osc.stop(now + dur + 0.04); osc2.stop(now + dur + 0.04);
+      osc.start(t); osc2.start(t);
+      osc.stop(t + dur + 0.04); osc2.stop(t + dur + 0.04);
     }
-    // Airy Oriental bamboo flute (Dizi) pad note
-    flute(freq, dur = 0.9, vol = 0.09) {
+    // Airy Oriental bamboo flute (Dizi) pad scheduled at `when`
+    flute(freq, dur = 0.9, vol = 0.09, when = null) {
       if (!this.ctx || !this.bgmGain || this.muted) return;
-      const now = this.ctx.currentTime;
+      const t = when != null ? when : this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const vib = this.ctx.createOscillator();
       const vibG = this.ctx.createGain();
       const g = this.ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now);
-      vib.frequency.setValueAtTime(5.2, now);
-      vibG.gain.setValueAtTime(freq * 0.012, now);
+      osc.frequency.setValueAtTime(freq, t);
+      vib.frequency.setValueAtTime(5.2, t);
+      vibG.gain.setValueAtTime(freq * 0.012, t);
       vib.connect(vibG); vibG.connect(osc.frequency);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(vol, now + 0.14);
-      g.gain.setValueAtTime(vol * 0.88, now + dur * 0.65);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.14);
+      g.gain.setValueAtTime(vol * 0.88, t + dur * 0.65);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
       osc.connect(g); g.connect(this.bgmGain);
-      osc.start(now); vib.start(now);
-      osc.stop(now + dur + 0.05); vib.stop(now + dur + 0.05);
+      osc.start(t); vib.start(t);
+      osc.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
     }
-    // Oriental war drum (Taiko) & wooden clapper
-    drum(pitch = 96, dur = 0.24, vol = 0.28) {
+    // Oriental war drum (Taiko) scheduled at `when`
+    drum(pitch = 96, dur = 0.24, vol = 0.28, when = null) {
       if (!this.ctx || !this.bgmGain || this.muted) return;
-      const now = this.ctx.currentTime;
+      const t = when != null ? when : this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(pitch * 1.45, now);
-      osc.frequency.exponentialRampToValueAtTime(pitch * 0.52, now + dur);
-      g.gain.setValueAtTime(vol, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.frequency.setValueAtTime(pitch * 1.45, t);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.52, t + dur);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       osc.connect(g); g.connect(this.bgmGain);
-      osc.start(now); osc.stop(now + dur + 0.03);
+      osc.start(t); osc.stop(t + dur + 0.03);
     }
-    woodblock(freq = 780, vol = 0.08) {
+    woodblock(freq = 780, vol = 0.08, when = null) {
       if (!this.ctx || !this.bgmGain || this.muted) return;
-      const now = this.ctx.currentTime;
+      const t = when != null ? when : this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.045);
-      g.gain.setValueAtTime(vol, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, t + 0.045);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
       osc.connect(g); g.connect(this.bgmGain);
-      osc.start(now); osc.stop(now + 0.06);
+      osc.start(t); osc.stop(t + 0.06);
     }
-    playBGM(mode = 'title') {
-      if (this.bgmMode === mode && this.bgmRunning) return;
-      this.bgmMode = mode;
-      if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; }
-      this.bgmStep = 0;
-      this.bgmRunning = true;
-      if (!this.ctx) return; // Will kick in on unlock
-
-      // Pentatonic scales: D major pentatonic (title/battle) & D minor pentatonic (boss)
+    _scheduleStep(stepIndex, when) {
       const D_MAJ = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00];
       const D_MIN = [293.66, 349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00];
-
-      const stepMs = mode === 'boss' ? 225 : mode === 'battle' ? 255 : 340;
-      const titleMel = [0, 3, 5, 4, 3, 1, 2, 0, 5, 6, 8, 6, 5, 3, 4, 3];
+      const titleMel  = [0, 3, 5, 4, 3, 1, 2, 0, 5, 6, 8, 6, 5, 3, 4, 3];
       const battleMel = [0, 3, 5, 5, 6, 5, 3, 4, 5, 8, 6, 5, 4, 3, 1, 0];
       const bossMel   = [0, 0, 3, 5, 4, 3, 1, 0, 5, 6, 5, 4, 3, 1, 3, 0];
+      const s = stepIndex % 16;
 
+      if (this.bgmMode === 'title') {
+        const note = D_MAJ[titleMel[s]];
+        this.pluck(note, 0.72, 0.14, 1600, when);
+        if (s % 4 === 0) this.pluck(D_MAJ[0] * 0.5, 1.1, 0.13, 900, when);
+        if (s % 8 === 0) this.flute(D_MAJ[titleMel[s]] * 2, 1.35, 0.065, when);
+      } else if (this.bgmMode === 'battle') {
+        const note = D_MAJ[battleMel[s]];
+        this.pluck(note, 0.42, 0.15, 2200, when);
+        if (s % 4 === 0) this.drum(92, 0.24, 0.30, when);
+        if (s % 4 === 2) this.drum(130, 0.14, 0.16, when);
+        if (s % 2 === 1) this.woodblock(s % 4 === 3 ? 920 : 740, 0.065, when);
+        if (s % 8 === 0) this.flute(D_MAJ[battleMel[s]] * 2, 0.95, 0.075, when);
+      } else {
+        const note = D_MIN[bossMel[s]];
+        this.pluck(note, 0.36, 0.16, 2500, when);
+        if (s % 2 === 0) this.drum(s % 4 === 0 ? 78 : 112, 0.22, s % 4 === 0 ? 0.36 : 0.20, when);
+        if (s % 4 === 3) this.woodblock(980, 0.09, when);
+        if (s % 4 === 0) this.pluck(D_MIN[0] * 0.5, 0.65, 0.18, 800, when);
+        if (s % 8 === 4) this.flute(D_MIN[bossMel[s]] * 2, 0.85, 0.085, when);
+      }
+    }
+    _startScheduler() {
+      if (this.bgmTimer) { clearInterval(this.bgmTimer); this.bgmTimer = null; }
+      if (!this.ctx) return;
+      this.nextNoteTime = this.ctx.currentTime + 0.05;
       this.bgmTimer = setInterval(() => {
-        if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
-        const s = this.bgmStep % 16;
-        if (this.bgmMode === 'title') {
-          const note = D_MAJ[titleMel[s]];
-          this.pluck(note, 0.72, 0.14, 1600);
-          if (s % 4 === 0) this.pluck(D_MAJ[0] * 0.5, 1.1, 0.13, 900);
-          if (s % 8 === 0) this.flute(D_MAJ[titleMel[s]] * 2, 1.35, 0.065);
-        } else if (this.bgmMode === 'battle') {
-          const note = D_MAJ[battleMel[s]];
-          this.pluck(note, 0.42, 0.15, 2200);
-          if (s % 4 === 0) this.drum(92, 0.24, 0.30);
-          if (s % 4 === 2) this.drum(130, 0.14, 0.16);
-          if (s % 2 === 1) this.woodblock(s % 4 === 3 ? 920 : 740, 0.065);
-          if (s % 8 === 0) this.flute(D_MAJ[battleMel[s]] * 2, 0.95, 0.075);
-        } else {
-          // Boss epic theme
-          const note = D_MIN[bossMel[s]];
-          this.pluck(note, 0.36, 0.16, 2500);
-          if (s % 2 === 0) this.drum(s % 4 === 0 ? 78 : 112, 0.22, s % 4 === 0 ? 0.36 : 0.20);
-          if (s % 4 === 3) this.woodblock(980, 0.09);
-          if (s % 4 === 0) this.pluck(D_MIN[0] * 0.5, 0.65, 0.18, 800);
-          if (s % 8 === 4) this.flute(D_MIN[bossMel[s]] * 2, 0.85, 0.085);
+        if (this.muted || document.hidden || !this.ctx || this.ctx.state !== 'running') return;
+        const stepSec = this.bgmMode === 'boss' ? 0.225 : this.bgmMode === 'battle' ? 0.255 : 0.340;
+        // Guard against huge catch-up bursts after tab freeze
+        if (this.nextNoteTime < this.ctx.currentTime - 0.25) {
+          this.nextNoteTime = this.ctx.currentTime + 0.04;
         }
-        this.bgmStep++;
-      }, stepMs);
+        while (this.nextNoteTime < this.ctx.currentTime + this.scheduleAheadTime) {
+          this._scheduleStep(this.bgmStep, this.nextNoteTime);
+          this.nextNoteTime += stepSec;
+          this.bgmStep++;
+        }
+      }, this.lookaheadMs);
+    }
+    playBGM(mode = 'title') {
+      if (this.bgmMode === mode && this.bgmRunning && this.bgmTimer) return;
+      this.bgmMode = mode;
+      this.bgmStep = 0;
+      this.bgmRunning = true;
+      if (this.ctx) this._startScheduler();
     }
     tone(freq, dur = 0.14, type = 'triangle', vol = 0.14, slide = null) {
-      if (this.muted) return;
+      if (this.muted || document.hidden) return;
       this.unlock();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
@@ -2842,9 +2952,34 @@
       return null;
     }
     reshuffle() {
+      let valid = false;
+      for (let attempt = 0; attempt < 24; attempt++) {
+        for (let r = 0; r < this.size; r++) {
+          for (let c = 0; c < this.size; c++) {
+            const t = this.cells[r][c];
+            if (!t || t.special === 'core') continue;
+            let cand = Math.floor(Math.random() * 5);
+            for (let tries = 0; tries < 8; tries++) {
+              const badH = c >= 2 && this.cells[r][c - 1]?.type === cand && this.cells[r][c - 2]?.type === cand;
+              const badV = r >= 2 && this.cells[r - 1]?.[c]?.type === cand && this.cells[r - 2]?.[c]?.type === cand;
+              if (!badH && !badV) break;
+              cand = (cand + 1) % 5;
+            }
+            t.type = cand;
+          }
+        }
+        if (this.findAnyValidMove()) { valid = true; break; }
+      }
+      // Deterministic playable fallback if random passes had no legal move
+      if (!valid && this.cells[0]?.[0] && this.cells[0]?.[1] && this.cells[1]?.[2]) {
+        const base = this.cells[0][0].type;
+        this.cells[0][1].type = base;
+        this.cells[1][2].type = base;
+        if (this.cells[0][2]) this.cells[0][2].type = (base + 1) % 5;
+      }
       for (let r = 0; r < this.size; r++) for (let c = 0; c < this.size; c++) {
         const t = this.cells[r][c];
-        if (t && t.special !== 'core') { t.type = Math.floor(Math.random() * 5); this.renderTileVisual(t); }
+        if (t) this.renderTileVisual(t);
       }
     }
     spawnGemShatter(r, c, color, special) {
@@ -3653,26 +3788,108 @@
     }
 
     syncUnitHUDs() {
-      this.worldOverlay.querySelectorAll('.unit-hud, .target-ring-ui').forEach(n => n.remove());
-      if (this.screen !== 'battle') return;
-      this.enemies.forEach(e => {
-        if (e.hp <= 0) return;
+      if (!this.unitHudCache) this.unitHudCache = new Map();
+      if (!this.targetRingEl) {
+        const ring = document.createElement('div');
+        ring.className = 'target-ring-ui';
+        ring.style.display = 'none';
+        this.worldOverlay.appendChild(ring);
+        this.targetRingEl = ring;
+      }
+      if (this.screen !== 'battle') {
+        if (this.unitHudCache.size > 0) {
+          this.unitHudCache.forEach(entry => entry.el.remove());
+          this.unitHudCache.clear();
+        }
+        this.targetRingEl.style.display = 'none';
+        return;
+      }
+
+      const activeIds = new Set();
+      let focusShown = false;
+
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (e.hp <= 0) continue;
+        activeIds.add(e.id);
+
+        let entry = this.unitHudCache.get(e.id);
+        if (!entry) {
+          const hud = document.createElement('div');
+          hud.className = 'unit-hud';
+          hud.innerHTML = `<div class="unit-intent" style="display:none;"></div><div class="unit-name-tag ${e.boss ? 'boss' : ''}">${e.name}</div><div class="unit-hp-bar ${e.boss ? 'boss' : ''}"><div class="unit-hp-slot"><div class="unit-hp-fill" style="width:100%"></div></div></div><div class="unit-shield-bar" style="display:none;"><div class="unit-shield-fill" style="width:0%"></div></div><div class="unit-statuses"></div>`;
+          this.worldOverlay.appendChild(hud);
+          entry = {
+            el: hud,
+            intentEl: hud.querySelector('.unit-intent'),
+            hpFillEl: hud.querySelector('.unit-hp-fill'),
+            shBarEl: hud.querySelector('.unit-shield-bar'),
+            shFillEl: hud.querySelector('.unit-shield-fill'),
+            statusEl: hud.querySelector('.unit-statuses'),
+            lastX: null, lastY: null, lastHp: null, lastSh: null, lastIntent: null, lastSt: null
+          };
+          this.unitHudCache.set(e.id, entry);
+        }
+
         const sp = this.world.projectToScreen(e.mesh.position.clone().add(new THREE.Vector3(0, e.boss ? 2.95 : e.elite ? 2.3 : 1.9, 0)));
-        const hud = document.createElement('div');
-        hud.className = 'unit-hud'; hud.style.left = `${sp.x}px`; hud.style.top = `${Math.max(52, sp.y)}px`;
-        const st = [];
-        if (e.burnTimer > 0) st.push('<span class="status-pill status-burn">灼烧</span>');
-        if (e.freezeTimer > 0) st.push('<span class="status-pill status-freeze">冻结</span>');
-        if (e.shockTimer > 0) st.push('<span class="status-pill status-shock">感电</span>');
-        if (e.breakTimer > 0) st.push('<span class="status-pill status-break">破甲</span>');
-        const shHtml = e.shield > 0 ? `<div class="unit-shield-bar"><div class="unit-shield-fill" style="width:${(e.shield / e.maxShield) * 100}%"></div></div>` : '';
-        hud.innerHTML = `${e.marching ? '' : `<div class="unit-intent ${e.timer <= 1.2 || e.shield > 0 ? 'charging' : ''}">⚔️ ${Math.ceil(e.timer)}s</div>`}<div class="unit-name-tag ${e.boss ? 'boss' : ''}">${e.name}</div><div class="unit-hp-bar ${e.boss ? 'boss' : ''}"><div class="unit-hp-slot"><div class="unit-hp-fill" style="width:${Math.max(0, (e.hp / e.maxHp) * 100)}%"></div></div></div>${shHtml}<div class="unit-statuses">${st.join('')}</div>`;
-        this.worldOverlay.appendChild(hud);
+        const lx = Math.round(sp.x * 2) / 2;
+        const ly = Math.round(Math.max(52, sp.y) * 2) / 2;
+        if (entry.lastX !== lx) { entry.el.style.left = `${lx}px`; entry.lastX = lx; }
+        if (entry.lastY !== ly) { entry.el.style.top = `${ly}px`; entry.lastY = ly; }
+
+        const hpPct = Math.round(Math.max(0, (e.hp / e.maxHp) * 1000)) / 10;
+        if (entry.lastHp !== hpPct) { entry.hpFillEl.style.width = `${hpPct}%`; entry.lastHp = hpPct; }
+
+        const intentKey = e.marching ? '' : `${Math.ceil(e.timer)}:${e.timer <= 1.2 || e.shield > 0 ? 1 : 0}`;
+        if (entry.lastIntent !== intentKey) {
+          if (!intentKey) {
+            entry.intentEl.style.display = 'none';
+          } else {
+            entry.intentEl.style.display = '';
+            entry.intentEl.className = `unit-intent ${e.timer <= 1.2 || e.shield > 0 ? 'charging' : ''}`;
+            entry.intentEl.textContent = `⚔️ ${Math.ceil(e.timer)}s`;
+          }
+          entry.lastIntent = intentKey;
+        }
+
+        const shPct = e.shield > 0 ? Math.round((e.shield / e.maxShield) * 1000) / 10 : -1;
+        if (entry.lastSh !== shPct) {
+          if (shPct < 0) {
+            entry.shBarEl.style.display = 'none';
+          } else {
+            entry.shBarEl.style.display = '';
+            entry.shFillEl.style.width = `${shPct}%`;
+          }
+          entry.lastSh = shPct;
+        }
+
+        const stKey = `${e.burnTimer > 0 ? 1 : 0}${e.freezeTimer > 0 ? 1 : 0}${e.shockTimer > 0 ? 1 : 0}${e.breakTimer > 0 ? 1 : 0}`;
+        if (entry.lastSt !== stKey) {
+          const st = [];
+          if (e.burnTimer > 0) st.push('<span class="status-pill status-burn">灼烧</span>');
+          if (e.freezeTimer > 0) st.push('<span class="status-pill status-freeze">冻结</span>');
+          if (e.shockTimer > 0) st.push('<span class="status-pill status-shock">感电</span>');
+          if (e.breakTimer > 0) st.push('<span class="status-pill status-break">破甲</span>');
+          entry.statusEl.innerHTML = st.join('');
+          entry.lastSt = stKey;
+        }
+
         if (e.id === this.focusEnemyId) {
           const mid = this.world.projectToScreen(e.mesh.position.clone().add(new THREE.Vector3(0, 0.95, 0)));
-          const ring = document.createElement('div');
-          ring.className = 'target-ring-ui'; ring.style.left = `${mid.x}px`; ring.style.top = `${mid.y}px`;
-          this.worldOverlay.appendChild(ring);
+          this.targetRingEl.style.display = '';
+          this.targetRingEl.style.left = `${Math.round(mid.x)}px`;
+          this.targetRingEl.style.top = `${Math.round(mid.y)}px`;
+          focusShown = true;
+        }
+      }
+
+      if (!focusShown) this.targetRingEl.style.display = 'none';
+
+      // Prune dead/removed enemies once
+      this.unitHudCache.forEach((entry, id) => {
+        if (!activeIds.has(id)) {
+          entry.el.remove();
+          this.unitHudCache.delete(id);
         }
       });
     }
@@ -3690,10 +3907,15 @@
       document.getElementById('btn-close-codex').addEventListener('click', () => document.getElementById('codex-modal').classList.add('hidden'));
       document.getElementById('btn-pause').addEventListener('click', () => {
         this.paused = true;
+        sfx.setPausedDuck(true);
         document.getElementById('pause-relics-list').textContent = this.run && this.run.relics.length ? `已选强化：${this.run.relics.join('、')}` : '当前尚未获得局内强化';
         document.getElementById('pause-modal').classList.remove('hidden');
       });
-      document.getElementById('btn-resume').addEventListener('click', () => { this.paused = false; document.getElementById('pause-modal').classList.add('hidden'); });
+      document.getElementById('btn-resume').addEventListener('click', () => {
+        this.paused = false;
+        sfx.setPausedDuck(false);
+        document.getElementById('pause-modal').classList.add('hidden');
+      });
       document.getElementById('btn-quit-battle').addEventListener('click', () => this.exitToTitle());
       document.getElementById('btn-sound').addEventListener('click', () => sfx.toggle());
       document.getElementById('btn-title-sound').addEventListener('click', () => sfx.toggle());
@@ -3711,7 +3933,10 @@
     loop(now) {
       const dt = Math.min(0.05, (now - this.lastTime) / 1000);
       this.lastTime = now;
-      if (!this.paused) { this.updateCombat(dt); this.world.update(dt, this.enemies, this.run ? this.run.garrison : []); }
+      if (!this.paused && !document.hidden) {
+        this.updateCombat(dt);
+        this.world.update(dt, this.enemies, this.run ? this.run.garrison : []);
+      }
       requestAnimationFrame(t => this.loop(t));
     }
   }
