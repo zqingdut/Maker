@@ -1300,7 +1300,16 @@
       cardGroup.add(slabMesh);
 
       // Card Back
-      const backMat = new THREE.MeshStandardMaterial({ map: generateCardBackTexture(), roughness: 0.35, metalness: 0.2 });
+      const backMat = new THREE.MeshStandardMaterial({ map: generateCardBackTexture(), roughness: 0.28, metalness: 0.35 });
+      const CARD_BACK_TEMPLATE_URL = 'assets/gohan_lr/card_back_maker.webp';
+      new THREE.TextureLoader().load(CARD_BACK_TEMPLATE_URL, (tex) => {
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = 8;
+        tex.needsUpdate = true;
+        if (backMat.map) backMat.map.dispose();
+        backMat.map = tex;
+        backMat.needsUpdate = true;
+      });
       const backMesh = new THREE.Mesh(makeRoundedPlaneGeo(CARD_W, CARD_H, CARD_RADIUS), backMat);
       backMesh.rotation.y = Math.PI;
       backMesh.position.z = -CARD_THICKNESS - 0.009;
@@ -1934,6 +1943,39 @@
         });
       }
 
+      function loadImageFromUrl(url) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            const tex = new THREE.Texture(img);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.wrapS = THREE.ClampToEdgeWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.anisotropy = 8;
+            tex.needsUpdate = true;
+            const tc = document.createElement('canvas');
+            tc.width = 72; tc.height = 128;
+            const tctx = tc.getContext('2d');
+            tctx.drawImage(img, 0, 0, 72, 128);
+            let alpha0Pct = 0;
+            try {
+              const px = tctx.getImageData(0, 0, 72, 128).data;
+              let transparentCount = 0;
+              const totalPx = 72 * 128;
+              for (let p = 3; p < px.length; p += 4) {
+                if (px[p] < 12) transparentCount++;
+              }
+              alpha0Pct = Number(((transparentCount / totalPx) * 100).toFixed(1));
+            } catch (_) { alpha0Pct = 100; }
+            const thumbUrl = tc.toDataURL('image/png', 0.6);
+            resolve({ texture: tex, thumbUrl, w: img.width, h: img.height, alpha0Pct });
+          };
+          img.onerror = (e) => reject(e);
+          img.src = url;
+        });
+      }
+
       function disposeCurrentBatchTextures() {
         state.batchTextures.forEach((arr) => {
           arr.forEach(item => { if (item && item.texture) item.texture.dispose(); });
@@ -1966,7 +2008,8 @@
             for (let li = 0; li < card.layerSpecs.length; li++) {
               const spec = card.layerSpecs[li];
               try {
-                const loaded = await loadImageFromFile(spec.file);
+                const loaded = spec.file ? await loadImageFromFile(spec.file) : (spec.url ? await loadImageFromUrl(spec.url) : null);
+                if (!loaded) throw new Error('missing layer source');
                 texList.push(loaded);
               } catch (_) {
                 const fallback = makeCanvas(64, 64).canvas;
@@ -2111,22 +2154,38 @@
         const layerNames = ['远景底图', '中景场景', '核心主体', '前景特效'];
         const zDefaults = [-1.0, -0.35, 0.35, 0.90];
 
-        state.deck = titles.map((title, idx) => ({
+        const gohanTemplateCard = {
           id: state.nextCardId++,
-          title,
-          isDemo: true,
-          demoIndex: idx,
-          layerSpecs: layerNames.map((n, li) => ({
-            name: `${title}_${li + 1}_${n}.png`,
-            file: null,
-            visible: true,
-            isOpaque: li === 0,
-            zNorm: zDefaults[li],
-            blur: li === 0 ? 0.6 : 0.0,
-            motion: li === 2 ? 'float' : (li === 3 ? 'pulse' : 'none'),
-            blendMode: 'normal'
+          title: '超赛二·少年孙悟饭 LR',
+          isDemo: false,
+          demoIndex: -1,
+          layerSpecs: [
+            { name: '超赛二悟饭_1_暴雨远景.webp', file: null, url: 'assets/gohan_lr/layer_0_bg.webp', visible: true, isOpaque: true, zNorm: -1.0, blur: 0.25, motion: 'none', blendMode: 'normal' },
+            { name: '超赛二悟饭_2_雷电气场.webp', file: null, url: 'assets/gohan_lr/layer_1_aura.webp', visible: true, isOpaque: false, zNorm: -0.22, blur: 0.0, motion: 'pulse', blendMode: 'normal' },
+            { name: '超赛二悟饭_3_悟饭主体.webp', file: null, url: 'assets/gohan_lr/layer_2_subject.webp', visible: true, isOpaque: false, zNorm: 0.28, blur: 0.0, motion: 'breathe', blendMode: 'normal' },
+            { name: '超赛二悟饭_4_LR金框UI.webp', file: null, url: 'assets/gohan_lr/layer_3_frame.webp', visible: true, isOpaque: false, zNorm: 0.88, blur: 0.0, motion: 'none', blendMode: 'normal' }
+          ]
+        };
+
+        state.deck = [
+          gohanTemplateCard,
+          ...titles.map((title, idx) => ({
+            id: state.nextCardId++,
+            title,
+            isDemo: true,
+            demoIndex: idx,
+            layerSpecs: layerNames.map((n, li) => ({
+              name: `${title}_${li + 1}_${n}.png`,
+              file: null,
+              visible: true,
+              isOpaque: li === 0,
+              zNorm: zDefaults[li],
+              blur: li === 0 ? 0.6 : 0.0,
+              motion: li === 2 ? 'float' : (li === 3 ? 'pulse' : 'none'),
+              blendMode: 'normal'
+            }))
           }))
-        }));
+        ];
 
         state.loadedBatchIndex = -1;
         await switchToCard(0, false);
@@ -2788,6 +2847,7 @@
         const savedLayers = card.layerSpecs.map(s => ({
           name: s.name,
           fileBlob: s.file || null,
+          url: s.url || null,
           visible: s.visible,
           isOpaque: s.isOpaque,
           zNorm: s.zNorm,
@@ -2833,6 +2893,7 @@
           layerSpecs: rec.layers.map(l => ({
             name: l.name,
             file: l.fileBlob || null,
+            url: l.url || null,
             visible: l.visible !== false,
             isOpaque: !!l.isOpaque,
             zNorm: l.zNorm ?? 0,
@@ -3373,5 +3434,6 @@
       };
     })();
   </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"2c9ffa827d614958a62677c0ae11d30d","r":1,"spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
