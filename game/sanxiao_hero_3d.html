@@ -1514,6 +1514,93 @@
   gap: 8px;
 }
 
+
+/* === V12 COMBAT DEPTH: CAST BAR, COMBO/INTERRUPT HINTS, OVERLOAD === */
+.unit-cast-bar {
+  width: 66px;
+  height: 9px;
+  background: rgba(24, 6, 6, 0.9);
+  border: 1px solid #ff6b6b;
+  border-radius: 5px;
+  margin-top: 2px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 8px rgba(255, 65, 65, 0.75);
+  animation: castPulse 0.45s ease-in-out infinite alternate;
+}
+.unit-cast-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff3b30, #ff9f1c);
+  transition: width 0.08s linear;
+}
+.unit-cast-lbl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7.5px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+}
+@keyframes castPulse {
+  from { box-shadow: 0 0 5px rgba(255, 65, 65, 0.55); transform: scale(1); }
+  to   { box-shadow: 0 0 12px rgba(255, 110, 60, 0.95); transform: scale(1.04); }
+}
+.status-armor { background: rgba(120, 105, 88, 0.92); color: #ffe7b8; border: 1px solid #d4b07a; }
+.status-weak  { background: rgba(190, 28, 72, 0.92); color: #ffd4e2; border: 1px solid #ff8fb1; }
+.status-gale  { background: rgba(18, 128, 120, 0.92); color: #c4fff6; border: 1px solid #6fffe9; }
+
+#scene-container > #skill-bar .skill-btn.combo-ready {
+  border-color: #5ef2ff !important;
+  box-shadow: 0 0 14px rgba(80, 235, 255, 0.95), 0 0 4px #ffe07d !important;
+  animation: skillComboPulse 0.65s ease-in-out infinite alternate;
+}
+#scene-container > #skill-bar .skill-btn.interrupt-ready {
+  border-color: #ff4d4f !important;
+  box-shadow: 0 0 15px rgba(255, 70, 70, 0.98) !important;
+  animation: skillComboPulse 0.45s ease-in-out infinite alternate;
+}
+#scene-container > #skill-bar .skill-btn.overload-ready {
+  border-color: #ffe866 !important;
+  box-shadow: 0 0 18px rgba(255, 224, 66, 1) !important;
+}
+@keyframes skillComboPulse {
+  from { transform: scale(1); }
+  to   { transform: scale(1.07); }
+}
+.skill-hint-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  font-size: 8px;
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.25;
+  padding: 1px 0;
+  z-index: 4;
+  pointer-events: none;
+  display: none;
+}
+.skill-hint-tag.show-combo {
+  display: block;
+  background: linear-gradient(90deg, rgba(16, 130, 185, 0.95), rgba(165, 58, 220, 0.95));
+  color: #fff9d6;
+}
+.skill-hint-tag.show-interrupt {
+  display: block;
+  background: linear-gradient(90deg, #d91c1c, #ff6a00);
+  color: #fff;
+}
+.skill-hint-tag.show-overload {
+  display: block;
+  background: linear-gradient(90deg, #c98300, #ffd84d);
+  color: #1c1002;
+}
+
 </style>
 </head>
 <body>
@@ -1542,16 +1629,19 @@
     
       <div id="skill-bar" style="display:none;">
       <button class="skill-btn" id="skill-0" data-skill="0" disabled>
+        <div class="skill-hint-tag" id="skill-hint-0"></div>
         <div class="skill-fill" id="skill-fill-0" style="width:0%;"></div>
         <div class="skill-icon" style="background:radial-gradient(circle at 35% 30%,#ffb347,#9e2a1b);"><svg viewBox="0 0 32 32" width="22" height="22"><path d="M6 25 L24 7 M14 7 H24 V17" stroke="#fff3b8" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M4 17 L15 6 M11 28 L26 13" stroke="#ffd275" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div>
         <div class="skill-meta"><span class="skill-name">箭雨连珠</span><span class="skill-cost" id="skill-pct-0">0%</span></div>
       </button>
       <button class="skill-btn" id="skill-1" data-skill="1" disabled>
+        <div class="skill-hint-tag" id="skill-hint-1"></div>
         <div class="skill-fill" id="skill-fill-1" style="width:0%;"></div>
         <div class="skill-icon" style="background:radial-gradient(circle at 35% 30%,#ffe066,#c96412);"><svg viewBox="0 0 32 32" width="22" height="22"><circle cx="16" cy="16" r="10" stroke="#fff4c4" stroke-width="2.2" fill="none"/><circle cx="16" cy="16" r="4.5" fill="#fff4c4"/><path d="M16 3 V9 M16 23 V29 M3 16 H9 M23 16 H29" stroke="#ffe066" stroke-width="2.2" stroke-linecap="round"/></svg></div>
         <div class="skill-meta"><span class="skill-name">神射之力</span><span class="skill-cost" id="skill-pct-1">0%</span></div>
       </button>
       <button class="skill-btn" id="skill-2" data-skill="2" disabled>
+        <div class="skill-hint-tag" id="skill-hint-2"></div>
         <div class="skill-fill" id="skill-fill-2" style="width:0%;"></div>
         <div class="skill-icon" style="background:radial-gradient(circle at 35% 30%,#ffd56b,#7a4518);"><svg viewBox="0 0 32 32" width="22" height="22"><polygon points="16,4 23,24 9,24" fill="#ffe494"/><polygon points="7,14 12,26 3,26" fill="#e5a93c"/><polygon points="25,13 29,26 20,26" fill="#e5a93c"/><path d="M4 27 H28" stroke="#fff3c4" stroke-width="2.2" stroke-linecap="round"/></svg></div>
         <div class="skill-meta"><span class="skill-name">大地震击</span><span class="skill-cost" id="skill-pct-2">0%</span></div>
@@ -2173,6 +2263,14 @@
     { pair: ['pierce', 'fire'],    name: '灼心穿甲', icon: '🏹+🔥', desc: '破绽引爆1.7×伤害+返还25%充能' },
     { pair: ['meteor', 'ice'],     name: '陨星碎冰', icon: '☄️+❄️', desc: '碎冰重击1.8×伤害+返还25%充能' }
   ];
+  const SKILL_EVOLUTIONS = {
+    fire_rain:     { id: 'evo_fire',      skillId: 'fire_rain',     name: '🔥 进阶·流星火海', icon: '🌋', tag: '技能进阶', rarity: 'epic', desc: '炼狱火雨结束后留存 4 秒灼烧火海，每秒持续烧伤全场并融化岩甲。' },
+    frost_quake:   { id: 'evo_ice',       skillId: 'frost_quake',   name: '❄️ 进阶·绝对零度', icon: '🧊', tag: '技能进阶', rarity: 'epic', desc: '极寒冰暴冻结时长 +1.5 秒，且敌军冻结期间受到的所有伤害 +45%。' },
+    wind_tempest:  { id: 'evo_wind',      skillId: 'wind_tempest',  name: '🌪️ 进阶·聚怪风眼', icon: '🌀', tag: '技能进阶', rarity: 'epic', desc: '苍穹飓风将全场敌军强力吸附聚拢于同一点，并额外削去 30% 护盾。' },
+    thunder_wrath: { id: 'evo_lightning', skillId: 'thunder_wrath', name: '⚡ 进阶·九霄神雷', icon: '🌩️', tag: '技能进阶', rarity: 'epic', desc: '九天雷罚落雷次数翻倍，且精准打断蓄力时额外返还 20% 充能。' },
+    pierce_snipe:  { id: 'evo_pierce',    skillId: 'pierce_snipe',  name: '🏹 进阶·万箭穿心', icon: '🎯', tag: '技能进阶', rarity: 'epic', desc: '穿云破甲贯通全场所有敌军，直接粉碎所有岩甲与护盾并挂上破绽。' },
+    spirit_meteor: { id: 'evo_meteor',    skillId: 'spirit_meteor', name: '☄️ 进阶·双星陨落', icon: '🌠', tag: '技能进阶', rarity: 'epic', desc: '灵能陨星额外追加第二颗重击陨星，元素引爆伤害额外 +40%。' }
+  };
   function getActiveCombos(skillIds) {
     const schools = new Set(skillIds.map(id => ELEMENT_SKILLS[id]?.school).filter(Boolean));
     return SKILL_COMBOS.filter(c => schools.has(c.pair[0]) && schools.has(c.pair[1]));
@@ -3664,11 +3762,11 @@
       this.run = {
         heroHp: maxHp, heroMaxHp: maxHp, gateHp: 100, gateMaxHp: 100, baseAtk, battleGold: 25, skillPowerBonus: 1.0, hasteTimer: 0,
         selectedLoadout: ['fire_rain', 'wind_tempest', 'frost_quake'],
-        lastCastSchool: null, lastCastTime: 0,
+        lastCastSchool: null, lastCastTime: 0, overloadReady: false, burnFieldTimer: 0, burnFieldTick: 0, skillEvos: new Set(),
         garrison: [
-          { id: 0, name: '原始盾卫', shortName: '盾卫', modelKey: 'knight', lv: 1, baseCost: 25, hp: 185, maxHp: 185, respawnTimer: 0, atk: 14, cd: 1.75, timer: 0.9, pos: new THREE.Vector3(0.95, 0, 1.05), anim: '1H_Melee_Attack_Chop', role: 'melee', mesh: null },
-          { id: 1, name: '村落猎手', shortName: '猎手', modelKey: 'hero',   lv: 1, baseCost: 30, hp: 115, maxHp: 115, respawnTimer: 0, atk: 12, cd: 1.45, timer: 0.6, pos: new THREE.Vector3(-2.35, 0, 0.72), anim: '2H_Ranged_Shoot', role: 'ranged', mesh: null },
-          { id: 2, name: '灵脉祭司', shortName: '祭司', modelKey: 'mage',   lv: 1, baseCost: 40, hp: 100, maxHp: 100, respawnTimer: 0, atk: 11, cd: 2.35, timer: 1.4, pos: new THREE.Vector3(2.35, 0, 2.05), anim: 'Spellcast_Shoot', role: 'aoe', mesh: null }
+          { id: 0, name: '原始盾卫', shortName: '盾卫', hitsTaken: 0, atkCount: 0, modelKey: 'knight', lv: 1, baseCost: 25, hp: 185, maxHp: 185, respawnTimer: 0, atk: 14, cd: 1.75, timer: 0.9, pos: new THREE.Vector3(0.95, 0, 1.05), anim: '1H_Melee_Attack_Chop', role: 'melee', mesh: null },
+          { id: 1, name: '村落猎手', shortName: '猎手', hitsTaken: 0, atkCount: 0, modelKey: 'hero',   lv: 1, baseCost: 30, hp: 115, maxHp: 115, respawnTimer: 0, atk: 12, cd: 1.45, timer: 0.6, pos: new THREE.Vector3(-2.35, 0, 0.72), anim: '2H_Ranged_Shoot', role: 'ranged', mesh: null },
+          { id: 2, name: '灵脉祭司', shortName: '祭司', hitsTaken: 0, atkCount: 0, modelKey: 'mage',   lv: 1, baseCost: 40, hp: 100, maxHp: 100, respawnTimer: 0, atk: 11, cd: 2.35, timer: 1.4, pos: new THREE.Vector3(2.35, 0, 2.05), anim: 'Spellcast_Shoot', role: 'aoe', mesh: null }
         ],
         clearedNodes: new Set(), relics: [],
         mods: {
@@ -3914,7 +4012,12 @@
         mesh, boss: !!tpl.boss, elite: !!tpl.elite,
         marching: true, slowTimer: 0, galeTimer: 0, exposeTimer: 0, vulnTimer: 0, stageSpeedMult: (_nodeCfg.speedMult || 1.0),
         burnTimer: 0, burnTick: 0, burnDmg: 0, freezeVal: 0, freezeTimer: 0,
-        shockTimer: 0, breakTimer: 0, shield: 0, maxShield: 0, bossPhase: 1
+        shockTimer: 0, breakTimer: 0, shield: 0, maxShield: 0, bossPhase: 1,
+        castTimer: 0, castMax: 0, castType: '', castLabel: '',
+        castCd: def.kind === 'shaman' ? (this.nodeIdx === 2 ? 5.6 : 6.8) : def.kind === 'golem' ? 7.5 : def.kind === 'boss' ? 8.5 : 4.5,
+        rockArmor: (def.kind === 'golem' && this.nodeIdx >= 2) ? 16 : 0,
+        rockArmorTimer: (def.kind === 'golem' && this.nodeIdx >= 2) ? 9.0 : 0,
+        weakTimer: 0, phase70Done: false, phase40Done: false
       });
       this.pickDefaultTarget();
     }
@@ -4036,9 +4139,27 @@
       }
 
       const total = (counts.fire || 0) + (counts.wood || 0) + (counts.frost || 0) + (counts.thunder || 0) + (counts.spirit || 0);
-      gain0 += total * 2.0 * rate;
-      gain1 += total * 2.0 * rate;
-      gain2 += total * 2.0 * rate;
+      const bigBonus = total >= 5 || specialTriggered ? 3.2 : total >= 4 ? 2.2 : 1.0;
+      gain0 += total * 2.4 * rate * bigBonus;
+      gain1 += total * 2.4 * rate * bigBonus;
+      gain2 += total * 2.4 * rate * bigBonus;
+      // 4-match: immediate armor-piercing interrupt arrow at casting or focused enemy
+      if (total >= 4) {
+        const castTarget = this.enemies.find(e => e.hp > 0 && e.castTimer > 0) || target;
+        if (castTarget && castTarget.hp > 0) {
+          this.world.spawnArrow(heroPos, castTarget, 'wood', pos => {
+            if (castTarget.castTimer > 0) this.interruptEnemy(castTarget, -1);
+            castTarget.rockArmor = 0;
+            this.dealDamage(castTarget, this.run.baseAtk * 1.65, 'wood', pos, true, 'pierce');
+          });
+          this.spawnFloatingText(heroPos, '🏹四消·破甲打断箭!', '#a8ff78');
+        }
+      }
+      // 5-match or special: activate Lingmai Overload!
+      if (total >= 5 || specialTriggered) {
+        this.run.overloadReady = true;
+        this.showComboToast('⚡ 五消/特消触发【灵脉超载】：下个技能伤害 ×1.5！');
+      }
 
       this.skills[0].energy = Math.min(this.skills[0].cost, this.skills[0].energy + gain0);
       this.skills[1].energy = Math.min(this.skills[1].cost, this.skills[1].energy + gain1);
@@ -4083,6 +4204,17 @@
       }
       if (enemy && enemy.vulnTimer > 0) rawAmt *= 1.4;
       if (enemy && enemy.exposeTimer > 0) rawAmt *= 1.3;
+      if (enemy && enemy.weakTimer > 0) rawAmt *= 1.8;
+      if (enemy && enemy.freezeTimer > 0 && this.run && this.run.skillEvos && this.run.skillEvos.has('frost_quake')) rawAmt *= 1.45;
+      if (enemy && enemy.boss && enemy.shield > 0 && !isSkill) rawAmt *= 0.35;
+      if (enemy && enemy.rockArmor > 0) {
+        if (elem === 'fire' || skillSchool === 'fire' || skillSchool === 'pierce') {
+          enemy.rockArmor = 0; enemy.rockArmorTimer = 0;
+          if (pos) this.spawnFloatingText(pos.clone().add(new THREE.Vector3(0, 0.4, 0)), '🔥岩甲粉碎!', '#ffb347');
+        } else {
+          rawAmt = Math.max(1, rawAmt - enemy.rockArmor);
+        }
+      }
       if (!enemy || enemy.hp <= 0) return;
       let dmg = rawAmt;
       if (enemy.freezeTimer > 0 && this.run.mods.frozenVuln > 0) dmg *= (1 + this.run.mods.frozenVuln);
@@ -4153,6 +4285,31 @@
 
     chargeSkills(amt) { this.skills.forEach(s => { s.energy = Math.min(s.cost, s.energy + amt); }); this.updateSkillUI(); }
 
+    interruptEnemy(enemy, skillIdx = -1) {
+      if (!enemy || enemy.hp <= 0 || enemy.castTimer <= 0) return false;
+      enemy.castTimer = 0; enemy.castMax = 0; enemy.castType = ''; enemy.castLabel = '';
+      enemy.freezeTimer = Math.max(enemy.freezeTimer || 0, 1.6);
+      if (enemy.boss) {
+        enemy.weakTimer = Math.max(enemy.weakTimer || 0, 3.2);
+        enemy.shield = 0;
+      }
+      const p = enemy.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+      this.world.spawnBurst(p, 0x5ef2ff, 18, 2.2);
+      this.spawnFloatingText(p, enemy.boss ? '⚡精准打断！Boss虚弱×1.8!' : '⚡精准打断! +15金', '#78f5ff');
+      if (this.run) {
+        this.run.battleGold += 15;
+        this.updateGarrisonUI();
+      }
+      if (skillIdx >= 0 && this.skills[skillIdx]) {
+        const sk = this.skills[skillIdx];
+        const refundRate = (this.run.skillEvos && this.run.skillEvos.has('thunder_wrath') && sk.id === 'thunder_wrath') ? 0.50 : 0.30;
+        sk.energy = Math.min(sk.cost, sk.energy + Math.round(sk.cost * refundRate));
+        this.updateSkillUI();
+      }
+      sfx.playSkill();
+      return true;
+    }
+
     castSkill(idx) {
       if (!this.canInteract()) return;
       const sk = this.skills[idx];
@@ -4163,7 +4320,40 @@
       this.world.heroMesh.userData.aura.material.opacity = 1.0;
 
       const alive = this.enemies.filter(e => e.hp > 0);
-      const base = this.run.baseAtk * this.run.mods.atkMult * (this.run.skillPowerBonus || 1.0);
+      let overloadMult = 1.0;
+      if (this.run.overloadReady) {
+        this.run.overloadReady = false;
+        overloadMult = 1.5;
+        sk.energy = Math.min(sk.cost, sk.energy + Math.round(sk.cost * 0.25));
+        this.showComboToast('⚡ 灵脉超载爆发！技能伤害 ×1.5 + 返还25%充能！');
+      }
+      const base = this.run.baseAtk * this.run.mods.atkMult * (this.run.skillPowerBonus || 1.0) * overloadMult;
+      const evos = this.run.skillEvos || new Set();
+      // Interrupt casting enemies on CC/pierce/meteor/thunder/wind skills
+      if (sk.id !== 'fire_rain') {
+        let interruptedAny = false;
+        alive.forEach(en => { if (en.castTimer > 0 && this.interruptEnemy(en, interruptedAny ? -1 : idx)) interruptedAny = true; });
+      }
+      // Evolution hooks
+      if (sk.id === 'fire_rain' && evos.has('fire_rain')) {
+        this.run.burnFieldTimer = 4.0; this.run.burnFieldTick = 0;
+        this.spawnFloatingText(origin.clone().add(new THREE.Vector3(0, 0.7, 0)), '🌋 流星火海·4秒持续灼烧!', '#ff8c42');
+      }
+      if (sk.id === 'frost_quake' && evos.has('frost_quake')) {
+        alive.forEach(en => { en.freezeTimer = Math.max(en.freezeTimer || 0, 5.0); });
+      }
+      if (sk.id === 'wind_tempest' && evos.has('wind_tempest')) {
+        alive.forEach(en => { en.mesh.position.x = 0; en.shield = Math.round(en.shield * 0.7); });
+        this.spawnFloatingText(origin.clone().add(new THREE.Vector3(0, 0.7, 0)), '🌀 聚怪风眼·全军聚拢!', '#7effea');
+      }
+      if (sk.id === 'pierce_snipe' && evos.has('pierce_snipe')) {
+        alive.forEach(en => { en.shield = 0; en.rockArmor = 0; en.exposeTimer = Math.max(en.exposeTimer || 0, 6.0); this.dealDamage(en, base * 1.4, 'wood', en.mesh.position.clone().add(new THREE.Vector3(0, 1.0, 0)), true, 'pierce'); });
+      }
+      if (sk.id === 'spirit_meteor' && evos.has('spirit_meteor')) {
+        setTimeout(() => {
+          this.enemies.filter(e => e.hp > 0).forEach(en => this.dealDamage(en, base * 1.8, 'spirit', en.mesh.position.clone().add(new THREE.Vector3(0, 1.0, 0)), true, 'meteor'));
+        }, 420);
+      }
       this.run.skillPowerBonus = 1.0;
       const origin = this.world.heroMesh.position.clone().add(new THREE.Vector3(0.25, 1.35, -0.35));
 
@@ -4383,6 +4573,41 @@
         document.getElementById(`skill-pct-${i}`).textContent = lbl;
         btn.disabled = pct < 100;
         btn.classList.toggle('ready', pct >= 100);
+        const hintEl = document.getElementById(`skill-hint-${i}`);
+        let hintMode = '', hintTxt = '';
+        if (pct >= 100 && this.screen === 'battle') {
+          const aliveEn = this.enemies.filter(e => e.hp > 0);
+          const anyCasting = aliveEn.some(e => e.castTimer > 0);
+          const sch = def ? def.school : '';
+          const hasBurn = aliveEn.some(e => e.burnTimer > 0);
+          const hasFrost = aliveEn.some(e => e.slowTimer > 0 || e.freezeTimer > 0);
+          const hasGale = aliveEn.some(e => e.galeTimer > 0);
+          const hasShock = aliveEn.some(e => e.shockTimer > 0);
+          if (anyCasting && sch !== 'fire') {
+            hintMode = 'interrupt'; hintTxt = '可打断!';
+          } else if ((sch === 'fire' && hasFrost) || (sch === 'ice' && hasBurn)) {
+            hintMode = 'combo'; hintTxt = '可融化';
+          } else if ((sch === 'fire' && hasGale) || (sch === 'wind' && hasBurn)) {
+            hintMode = 'combo'; hintTxt = '可风暴';
+          } else if ((sch === 'ice' && hasShock) || (sch === 'lightning' && hasFrost)) {
+            hintMode = 'combo'; hintTxt = '可超导';
+          } else if ((sch === 'wind' && hasShock) || (sch === 'lightning' && hasGale)) {
+            hintMode = 'combo'; hintTxt = '可涡流';
+          } else if ((sch === 'ice' && hasGale) || (sch === 'wind' && hasFrost)) {
+            hintMode = 'combo'; hintTxt = '可龙卷';
+          } else if ((sch === 'pierce' || sch === 'meteor') && (hasBurn || hasFrost || hasGale || hasShock)) {
+            hintMode = 'combo'; hintTxt = '可共鸣';
+          } else if (this.run && this.run.overloadReady) {
+            hintMode = 'overload'; hintTxt = '超载×1.5';
+          }
+        }
+        btn.classList.toggle('interrupt-ready', hintMode === 'interrupt');
+        btn.classList.toggle('combo-ready', hintMode === 'combo');
+        btn.classList.toggle('overload-ready', hintMode === 'overload');
+        if (hintEl) {
+          hintEl.className = 'skill-hint-tag' + (hintMode ? ` show-${hintMode}` : '');
+          hintEl.textContent = hintTxt;
+        }
         btn.classList.toggle('tier-near', pct >= 80 && pct < 100);
         btn.classList.toggle('tier-mid', pct >= 40 && pct < 80);
       });
@@ -4424,7 +4649,15 @@
       } else {
         const modal = document.getElementById('upgrade-modal'), box = document.getElementById('upgrade-choices');
         box.innerHTML = '';
-        [...UPGRADE_POOL].sort(() => Math.random() - 0.5).slice(0, 3).forEach(up => {
+        const availEvos = this.skills
+          .map(s => SKILL_EVOLUTIONS[s.id])
+          .filter(ev => ev && !(this.run.skillEvos && this.run.skillEvos.has(ev.skillId)));
+        const evoCards = availEvos.sort(() => Math.random() - 0.5).slice(0, 1).map(ev => ({
+          ...ev,
+          apply: (m, run) => { if (!run.skillEvos) run.skillEvos = new Set(); run.skillEvos.add(ev.skillId); }
+        }));
+        const relicCards = [...UPGRADE_POOL].sort(() => Math.random() - 0.5).slice(0, 3 - evoCards.length);
+        [...evoCards, ...relicCards].forEach(up => {
           const btn = document.createElement('button');
           btn.className = `upgrade-card ${up.rarity}`;
           btn.innerHTML = `<div class="upgrade-icon">${up.icon}</div><div class="upgrade-body"><h4>${up.name} <span class="tag-chip">${up.tag}</span></h4><p>${up.desc}</p></div>`;
@@ -4478,6 +4711,20 @@
       if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) document.getElementById('combo-toast').classList.remove('show'); }
       if (this.waveAlertTimer > 0) { this.waveAlertTimer -= dt; if (this.waveAlertTimer <= 0) document.getElementById('wave-alert-banner')?.classList.remove('show'); }
       if (this.run && this.run.hasteTimer > 0) this.run.hasteTimer = Math.max(0, this.run.hasteTimer - dt);
+      this._skillHintTick = (this._skillHintTick || 0) + dt;
+      if (this._skillHintTick >= 0.25) { this._skillHintTick = 0; this.updateSkillUI(); }
+      if (this.run && this.run.burnFieldTimer > 0) {
+        this.run.burnFieldTimer = Math.max(0, this.run.burnFieldTimer - dt);
+        this.run.burnFieldTick = (this.run.burnFieldTick || 0) + dt;
+        if (this.run.burnFieldTick >= 0.9) {
+          this.run.burnFieldTick = 0;
+          const bDmg = Math.round(this.run.baseAtk * 0.65);
+          this.enemies.filter(en => en.hp > 0).forEach(en => {
+            en.rockArmor = 0; en.rockArmorTimer = 0;
+            this.dealDamage(en, bDmg, 'fire', en.mesh.position.clone().add(new THREE.Vector3(0, 0.8, 0)), true, 'fire');
+          });
+        }
+      }
       if (!this.canInteract()) return;
       this.board.tickIdle(dt);
 
@@ -4525,28 +4772,53 @@
             if (!target) return;
             const fromPos = gu.pos.clone().add(new THREE.Vector3(0, 1.05, -0.25));
             const dmg = Math.round(gu.atk * this.run.mods.atkMult);
+            gu.atkCount = (gu.atkCount || 0) + 1;
             if (gu.role === 'melee') {
-              // Shield Guard slashes closest enemy + reduces incoming pressure
+              // 🛡️ 盾卫: 斩击最近敌军并小幅击退
               const closest = [...aliveEnemies].sort((a, b) => b.mesh.position.z - a.mesh.position.z)[0];
               if (closest) {
                 const p = closest.mesh.position.clone().add(new THREE.Vector3(0, 0.9, 0));
                 this.dealDamage(closest, dmg * 1.15, 'fire', p);
+                if (!closest.boss) closest.mesh.position.z = Math.max(-5.2, closest.mesh.position.z - 0.18);
               }
             } else if (gu.role === 'ranged') {
-              // Village Archer shoots arrows (twin arrows at Lv.3+)
+              // 🏹 猎手: 优先狙击正在读条的高危目标(巫师/地精/Boss)或手动集火目标，带暴击成长
               const shots = gu.lv >= 3 ? 2 : 1;
+              const critRate = Math.min(0.6, 0.18 + gu.lv * 0.05);
               for (let k = 0; k < shots; k++) {
                 setTimeout(() => {
-                  const t = this.getTargetEnemy();
-                  if (t && t.hp > 0) this.world.spawnArrow(fromPos, t, 'wood', pos => this.dealDamage(t, dmg, 'wood', pos));
+                  const aliveNow = this.enemies.filter(en => en.hp > 0);
+                  if (!aliveNow.length) return;
+                  const focus = this.focusEnemyId ? aliveNow.find(en => en.id === this.focusEnemyId) : null;
+                  const caster = aliveNow.find(en => en.castTimer > 0) || aliveNow.find(en => en.kind === 'shaman' || en.kind === 'bomber');
+                  const t = focus || caster || this.getTargetEnemy() || aliveNow[0];
+                  if (t && t.hp > 0) {
+                    const isCrit = Math.random() < critRate;
+                    this.world.spawnArrow(fromPos, t, 'wood', pos => {
+                      this.dealDamage(t, dmg * (isCrit ? 1.75 : 1.05), 'wood', pos);
+                      if (isCrit) this.spawnFloatingText(pos.clone().add(new THREE.Vector3(0, 0.35, 0)), '💥暴击!', '#ffe066');
+                    });
+                  }
                 }, k * 120);
               }
             } else if (gu.role === 'aoe') {
-              // Spirit Priest blasts up to 2 enemies with lightning & heals gate slightly
+              // ✨ 祭司: 连锁灵雷 + 每2次出手精准治疗血量最低的存活守卫或英雄
               this.world.spawnArrow(fromPos, target, 'thunder', () => {
-                this.triggerChainLightning(dmg * 0.9, target);
+                this.triggerChainLightning(dmg * 0.85, target);
               });
-              if (this.run.heroHp < this.run.heroMaxHp) this.run.healHero(3 + gu.lv * 2);
+              if (gu.atkCount % 2 === 0) {
+                const injuredGuard = this.run.garrison
+                  .filter(g => g.hp > 0 && g.hp < g.maxHp)
+                  .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+                if (injuredGuard) {
+                  const healAmt = Math.round(injuredGuard.maxHp * 0.13 + gu.lv * 4);
+                  injuredGuard.hp = Math.min(injuredGuard.maxHp, injuredGuard.hp + healAmt);
+                  this.spawnFloatingText(injuredGuard.pos.clone().add(new THREE.Vector3(0, 1.35, 0)), `💚+${healAmt}`, '#7dff9e');
+                  this.updateGarrisonUI();
+                } else if (this.run.heroHp < this.run.heroMaxHp) {
+                  this.run.healHero(10 + gu.lv * 4);
+                }
+              }
             }
           }
         });
@@ -4568,6 +4840,115 @@
         if (e.galeTimer > 0) e.galeTimer = Math.max(0, e.galeTimer - dt);
         if (e.exposeTimer > 0) e.exposeTimer = Math.max(0, e.exposeTimer - dt);
         if (e.vulnTimer > 0) e.vulnTimer = Math.max(0, e.vulnTimer - dt);
+        if (e.weakTimer > 0) e.weakTimer = Math.max(0, e.weakTimer - dt);
+        if (e.rockArmorTimer > 0) {
+          e.rockArmorTimer = Math.max(0, e.rockArmorTimer - dt);
+          if (e.rockArmorTimer <= 0) e.rockArmor = 0;
+        }
+        // Boss 3-phase triggers (70% summon guards, 40% enrage)
+        if (e.boss && e.hp > 0) {
+          const ratio = e.hp / e.maxHp;
+          if (!e.phase70Done && ratio <= 0.70) {
+            e.phase70Done = true;
+            this.showComboToast('🔥 赤岩将军二阶段：召唤石傀与妖狐亲卫！');
+            this.spawnSingleEnemy({ kind: 'golem', lane: -0.7 });
+            this.spawnSingleEnemy({ kind: 'shaman', lane: 0.7 });
+          }
+          if (!e.phase40Done && ratio <= 0.40) {
+            e.phase40Done = true;
+            e.stageSpeedMult = (e.stageSpeedMult || 1.0) * 1.25;
+            e.castCd = Math.min(e.castCd, 6.0);
+            this.showComboToast('💢 赤岩将军狂暴！蓄力裂地斩大幅加速！');
+          }
+        }
+        // Active Red-Bar Cast Processing (Interruptible!)
+        if (e.castTimer > 0) {
+          e.castTimer -= dt;
+          if (e.castTimer <= 0) {
+            const cType = e.castType;
+            e.castType = ''; e.castLabel = ''; e.castMax = 0;
+            const ePos = e.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+            if (cType === 'explode') {
+              // 爆竹地精自爆：重创所有存活守卫或英雄
+              this.world.spawnBurst(ePos, 0xff5a1f, 24, 2.8);
+              this.world.triggerShake(0.35, 0.3);
+              const blastDmg = Math.round(e.atk * 2.1);
+              const guards = (this.run.garrison || []).filter(g => g.hp > 0);
+              if (guards.length) {
+                guards.forEach(g => {
+                  g.hp = Math.max(0, g.hp - blastDmg);
+                  if (g.hp <= 0) { g.respawnTimer = 12; if (g.mesh) g.mesh.visible = false; }
+                });
+                this.updateGarrisonUI();
+                this.spawnFloatingText(ePos, `💥自爆重创前排 -${blastDmg}!`, '#ff4d4f');
+              } else {
+                this.run.heroHp = Math.max(0, this.run.heroHp - blastDmg);
+                this.updateHeroHUD();
+                if (this.run.heroHp <= 0) this.onHeroDefeated(25);
+              }
+              e.hp = 0;
+              this.onEnemyKilled(e, ePos);
+              return;
+            } else if (cType === 'heal') {
+              // 妖狐巫师群疗
+              this.enemies.filter(o => o.hp > 0).forEach(o => {
+                const h = Math.round(o.maxHp * 0.12);
+                o.hp = Math.min(o.maxHp, o.hp + h);
+              });
+              this.world.spawnBurst(ePos, 0x70ff9c, 16, 2.0);
+              this.spawnFloatingText(ePos, '✨妖狐群疗 +12%!', '#82ff9e');
+              e.castCd = this.nodeIdx === 2 ? 6.0 : 7.2;
+            } else if (cType === 'armor') {
+              // 符文石傀岩甲
+              e.rockArmor = 16 + this.nodeIdx * 2;
+              e.rockArmorTimer = 6.5;
+              this.world.spawnBurst(ePos, 0xd4b07a, 14, 1.6);
+              this.spawnFloatingText(ePos, `🪨岩甲格挡 ${e.rockArmor}!`, '#ffe3a8');
+              e.castCd = 8.2;
+            } else if (cType === 'boss_cleave') {
+              // 赤岩将军裂地斩
+              this.world.triggerShake(0.45, 0.4);
+              this.world.triggerSkyFlash('rgba(200, 35, 20, 0.5)', 0.4);
+              const cleaveDmg = Math.round(e.atk * 1.95);
+              const aliveG = (this.run.garrison || []).filter(g => g.hp > 0);
+              if (aliveG.length) {
+                aliveG.forEach(g => {
+                  g.hp = Math.max(0, g.hp - cleaveDmg);
+                  if (g.hp <= 0) { g.respawnTimer = 12; if (g.mesh) g.mesh.visible = false; }
+                });
+                this.updateGarrisonUI();
+                this.spawnFloatingText(heroPos, `🔥裂地斩横扫 -${cleaveDmg}!`, '#ff3b30');
+              } else {
+                this.run.heroHp = Math.max(0, this.run.heroHp - cleaveDmg);
+                this.updateHeroHUD();
+                if (this.run.heroHp <= 0) this.onHeroDefeated(35);
+              }
+              e.castCd = e.phase40Done ? 6.2 : 9.2;
+            }
+          }
+          return;
+        }
+        // Trigger new red-bar casts
+        if (e.kind === 'bomber' && e.mesh.position.z > -0.6 && !e.castType) {
+          e.castType = 'explode'; e.castLabel = '💣引信自爆'; e.castMax = 2.5; e.castTimer = 2.5;
+          this.spawnFloatingText(e.mesh.position.clone().add(new THREE.Vector3(0, 1.3, 0)), '💣地精点燃引信!', '#ff7b29');
+          return;
+        } else if (e.kind === 'shaman' || e.kind === 'golem' || e.boss) {
+          e.castCd -= dt;
+          if (e.castCd <= 0 && e.mesh.position.z > -3.6) {
+            if (e.kind === 'shaman') {
+              e.castType = 'heal'; e.castLabel = '✨咏唱群疗'; e.castMax = 2.6; e.castTimer = 2.6;
+            } else if (e.kind === 'golem') {
+              e.castType = 'armor'; e.castLabel = '🪨凝结岩甲'; e.castMax = 2.4; e.castTimer = 2.4;
+            } else if (e.boss) {
+              e.castType = 'boss_cleave'; e.castLabel = '🔥裂地重斩'; e.castMax = 2.8; e.castTimer = 2.8;
+              e.shield = Math.max(e.shield, Math.round(e.maxHp * 0.14));
+              e.maxShield = Math.max(e.maxShield, e.shield);
+              this.showComboToast('⚠️ 赤岩将军蓄力【裂地重斩】！快用雷霆/穿云/飓风打断！');
+            }
+            return;
+          }
+        }
         if (!inRange) {
           const spdMult = e.slowTimer > 0 ? 0.45 : 1.0;
           e.mesh.position.z = Math.min(stopZ, e.mesh.position.z + ENEMY_TEMPLATES[e.kind].speed * dt * 0.72 * spdMult);
@@ -4588,7 +4969,17 @@
             // Priority 1: Alive Garrison Guards (Tank Shield -> Hunter -> Priest)
             const guardTarget = this.run.garrison && this.run.garrison.find(g => g.hp > 0);
             if (guardTarget) {
-              const guardDmg = Math.max(3, Math.round(dmg * (guardTarget.id === 0 ? 0.78 : 1.0)));
+              const guardDmg = Math.max(3, Math.round(dmg * (guardTarget.id === 0 ? 0.65 : 1.0)));
+              if (guardTarget.id === 0) {
+                guardTarget.hitsTaken = (guardTarget.hitsTaken || 0) + 1;
+                if (guardTarget.hitsTaken % 3 === 0) {
+                  this.enemies.filter(en => en.hp > 0 && en.mesh.position.z > -0.5).forEach(en => {
+                    if (!en.boss) en.mesh.position.z = Math.max(-4.8, en.mesh.position.z - 0.55);
+                    this.dealDamage(en, Math.round(guardTarget.atk * 0.9), 'fire', en.mesh.position.clone().add(new THREE.Vector3(0, 0.9, 0)));
+                  });
+                  this.spawnFloatingText(guardTarget.pos.clone().add(new THREE.Vector3(0, 1.45, 0)), '🛡️盾反震击!', '#ffd866');
+                }
+              }
               guardTarget.hp = Math.max(0, guardTarget.hp - guardDmg);
               const gPos = guardTarget.pos.clone().add(new THREE.Vector3(0, 1.1, 0));
               this.world.spawnBurst(gPos, 0xff8c42, 7);
@@ -4668,7 +5059,7 @@
         if (!entry) {
           const hud = document.createElement('div');
           hud.className = 'unit-hud';
-          hud.innerHTML = `<div class="unit-intent" style="display:none;"></div><div class="unit-name-tag ${e.boss ? 'boss' : ''}">${e.name}</div><div class="unit-hp-bar ${e.boss ? 'boss' : ''}"><div class="unit-hp-slot"><div class="unit-hp-fill" style="width:100%"></div></div></div><div class="unit-shield-bar" style="display:none;"><div class="unit-shield-fill" style="width:0%"></div></div><div class="unit-statuses"></div>`;
+          hud.innerHTML = `<div class="unit-intent" style="display:none;"></div><div class="unit-name-tag ${e.boss ? 'boss' : ''}">${e.name}</div><div class="unit-hp-bar ${e.boss ? 'boss' : ''}"><div class="unit-hp-slot"><div class="unit-hp-fill" style="width:100%"></div></div></div><div class="unit-shield-bar" style="display:none;"><div class="unit-shield-fill" style="width:0%"></div></div><div class="unit-cast-bar" style="display:none;"><div class="unit-cast-fill" style="width:0%"></div><span class="unit-cast-lbl"></span></div><div class="unit-statuses"></div>`;
           this.worldOverlay.appendChild(hud);
           entry = {
             el: hud,
@@ -4676,8 +5067,11 @@
             hpFillEl: hud.querySelector('.unit-hp-fill'),
             shBarEl: hud.querySelector('.unit-shield-bar'),
             shFillEl: hud.querySelector('.unit-shield-fill'),
+            castBarEl: hud.querySelector('.unit-cast-bar'),
+            castFillEl: hud.querySelector('.unit-cast-fill'),
+            castLblEl: hud.querySelector('.unit-cast-lbl'),
             statusEl: hud.querySelector('.unit-statuses'),
-            lastX: null, lastY: null, lastHp: null, lastSh: null, lastIntent: null, lastSt: null
+            lastX: null, lastY: null, lastHp: null, lastSh: null, lastIntent: null, lastCast: null, lastSt: null
           };
           this.unitHudCache.set(e.id, entry);
         }
@@ -4714,11 +5108,26 @@
           entry.lastSh = shPct;
         }
 
-        const stKey = `${e.burnTimer > 0 ? 1 : 0}${e.freezeTimer > 0 ? 1 : 0}${e.shockTimer > 0 ? 1 : 0}${e.breakTimer > 0 ? 1 : 0}`;
+        const castPct = (e.castTimer > 0 && e.castMax > 0) ? Math.round(((e.castMax - e.castTimer) / e.castMax) * 100) : -1;
+        const castKey = castPct >= 0 ? `${castPct}:${e.castLabel}` : '';
+        if (entry.lastCast !== castKey) {
+          if (!castKey) {
+            entry.castBarEl.style.display = 'none';
+          } else {
+            entry.castBarEl.style.display = '';
+            entry.castFillEl.style.width = `${castPct}%`;
+            entry.castLblEl.textContent = e.castLabel;
+          }
+          entry.lastCast = castKey;
+        }
+        const stKey = `${e.burnTimer > 0 ? 1 : 0}${e.freezeTimer > 0 ? 1 : 0}${e.shockTimer > 0 ? 1 : 0}${e.breakTimer > 0 ? 1 : 0}${e.rockArmor > 0 ? 1 : 0}${e.weakTimer > 0 ? 1 : 0}${e.galeTimer > 0 ? 1 : 0}`;
         if (entry.lastSt !== stKey) {
           const st = [];
           if (e.burnTimer > 0) st.push('<span class="status-pill status-burn">灼烧</span>');
           if (e.freezeTimer > 0) st.push('<span class="status-pill status-freeze">冻结</span>');
+          if (e.rockArmor > 0) st.push(`<span class="status-pill status-armor">岩甲${e.rockArmor}</span>`);
+          if (e.weakTimer > 0) st.push('<span class="status-pill status-weak">虚弱×1.8</span>');
+          if (e.galeTimer > 0) st.push('<span class="status-pill status-gale">罡风</span>');
           if (e.shockTimer > 0) st.push('<span class="status-pill status-shock">感电</span>');
           if (e.breakTimer > 0) st.push('<span class="status-pill status-break">破甲</span>');
           entry.statusEl.innerHTML = st.join('');
