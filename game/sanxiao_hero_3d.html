@@ -3702,20 +3702,33 @@
     }
     wait(ms) { return new Promise(res => setTimeout(res, ms)); }
     async trySwap(r1, c1, r2, c2) {
+      if (this.state !== 'Idle') return;
       this.state = 'Swapping'; this.idleTimer = 0;
-      const a = this.cells[r1][c1], b = this.cells[r2][c2];
-      if (!a || !b) { this.state = 'Idle'; return; }
-      sfx.playSwap(); this.swapCells(r1, c1, r2, c2); await this.wait(170);
-      if (a.special === 'core' || b.special === 'core') {
-        const targetType = a.special === 'core' ? b.type : a.type;
-        const clearSet = new Set([`${a.r},${a.c}`, `${b.r},${b.c}`]);
-        for (let r = 0; r < this.size; r++) for (let c = 0; c < this.size; c++) if (this.cells[r][c]?.type === targetType) clearSet.add(`${r},${c}`);
-        await this.executeClear(clearSet, [], 1, true);
-        await this.resolveLoop(2, null);
-        return;
+      try {
+        const a = this.cells[r1][c1], b = this.cells[r2][c2];
+        if (!a || !b) return;
+        sfx.playSwap(); this.swapCells(r1, c1, r2, c2); await this.wait(170);
+        if (a.special === 'core' || b.special === 'core') {
+          const targetType = a.special === 'core' ? b.type : a.type;
+          const clearSet = new Set([`${a.r},${a.c}`, `${b.r},${b.c}`]);
+          for (let r = 0; r < this.size; r++) for (let c = 0; c < this.size; c++) if (this.cells[r][c]?.type === targetType) clearSet.add(`${r},${c}`);
+          await this.executeClear(clearSet, [], 1, true);
+          await this.resolveLoop(2, null);
+          return;
+        }
+        if (!this.findMatches().length) { sfx.playInvalid(); this.swapCells(r1, c1, r2, c2); await this.wait(170); return; }
+        await this.resolveLoop(1, { r: r2, c: c2 });
+      } catch (err) {
+        console.error('[Match3 trySwap error]', err);
+        // Self-heal any missing cells on the board
+        for (let c = 0; c < this.size; c++) {
+          for (let r = 0; r < this.size; r++) {
+            if (!this.cells[r][c]) this.cells[r][c] = this.createTile(r, c, Math.floor(Math.random() * 5), null, 2);
+          }
+        }
+      } finally {
+        this.state = 'Idle';
       }
-      if (!this.findMatches().length) { sfx.playInvalid(); this.swapCells(r1, c1, r2, c2); await this.wait(170); this.state = 'Idle'; return; }
-      await this.resolveLoop(1, { r: r2, c: c2 });
     }
     swapCells(r1, c1, r2, c2) {
       const a = this.cells[r1][c1], b = this.cells[r2][c2];
@@ -3809,7 +3822,7 @@
         this.spawnGemShatter(r, c, ELEMENTS[tile.type].light || '#ffe066', tile.special);
         if (!createMap.has(k)) tile.el.classList.add('clearing');
       });
-      this.onMatchBatch(counts, combo, specialTriggered);
+      try { this.onMatchBatch(counts, combo, specialTriggered); } catch (err) { console.error('[onMatchBatch error]', err); }
       await this.wait(170);
       clearCoords.forEach(k => {
         const [r, c] = k.split(',').map(Number), tile = this.cells[r][c];
@@ -4209,6 +4222,14 @@
       el.style.borderColor = isFinal ? '#ff5252' : '#ffe484';
       el.classList.add('show');
       this.waveAlertTimer = 2.6;
+    }
+
+    showComboToast(text, dur = 2.6) {
+      const el = document.getElementById('combo-toast');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.add('show');
+      this.comboTimer = Math.max(this.comboTimer || 0, dur);
     }
 
     spawnSingleEnemy(def) {
@@ -5443,18 +5464,22 @@
     }
 
     loop(now) {
+      requestAnimationFrame(t => this.loop(t));
       const dt = Math.min(0.05, (now - this.lastTime) / 1000);
       this.lastTime = now;
       if (!this.paused && !document.hidden) {
-        if (this.hitStopTimer > 0) {
-          this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
-          this.world.update(dt * 0.08, this.enemies, this.run ? this.run.garrison : []);
-        } else {
-          this.updateCombat(dt);
-          this.world.update(dt, this.enemies, this.run ? this.run.garrison : []);
+        try {
+          if (this.hitStopTimer > 0) {
+            this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+            this.world.update(dt * 0.08, this.enemies, this.run ? this.run.garrison : []);
+          } else {
+            this.updateCombat(dt);
+            this.world.update(dt, this.enemies, this.run ? this.run.garrison : []);
+          }
+        } catch (err) {
+          console.error('[Game loop error]', err);
         }
       }
-      requestAnimationFrame(t => this.loop(t));
     }
   }
 
