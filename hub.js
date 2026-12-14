@@ -112,6 +112,18 @@
       url: 'game/9_16_2_5d.html',
       year: '2026.12',
       svg: 'frame'
+    },
+    {
+      id: 'wild-pixel-rush',
+      num: '10',
+      title: '荒野像素狂潮 · DEMO2GAME',
+      subtitle: '四元素化学反应、动态远古祭坛悬赏与巨兽红条破招像素肉鸽',
+      meta: 'PIXEL ROGUELIKE // DEMO2GAME 10-PILLAR OVERHAUL',
+      cat: 'game',
+      catLabel: 'GAMES',
+      url: 'https://bestpfp.com/sites/wild-pixel-rush/',
+      year: '2026.12',
+      svg: 'grid'
     }
   ];
 
