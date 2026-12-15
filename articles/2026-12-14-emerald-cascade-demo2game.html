@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《苍翠瀑谷：齿轮与炉火》V15 Demo2Game 重制复盘 — 推特长文图文预览</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: #0b1222;
+      color: #e2e8f0;
+      line-height: 1.85;
+      padding: 36px 18px 80px;
+    }
+    .wrap {
+      max-width: 760px;
+      margin: 0 auto;
+      background: #121c33;
+      border: 1px solid #24365a;
+      border-radius: 16px;
+      padding: 38px 32px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    header {
+      border-bottom: 1px solid #24365a;
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+    }
+    header .tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #ffd43b;
+      background: rgba(255, 212, 59, 0.12);
+      border: 1px solid rgba(255, 212, 59, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    header h1 {
+      font-size: 24px;
+      line-height: 1.35;
+      color: #f8fafc;
+      margin-bottom: 8px;
+    }
+    header .meta {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    p {
+      font-size: 16px;
+      color: #e2e8f0;
+      margin-bottom: 18px;
+    }
+    .shot {
+      margin: 28px 0;
+      background: #0b1222;
+      border: 1px solid #2a3f6b;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .shot img {
+      width: 100%;
+      display: block;
+    }
+    .shot figcaption {
+      font-size: 12.5px;
+      color: #94a3b8;
+      padding: 10px 14px;
+      border-top: 1px solid #1e2e4f;
+    }
+  </style>
+</head>
+<body>
+<div style="max-width:740px;margin:0 auto 16px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#8b98a5"><a href="../index.html" style="color:#f4c653;text-decoration:none;font-weight:700">← 返回 MAKER® 个人主页</a><span>2026-12-14 · Demo2Game 工程复盘</span></div>
+  <article class="wrap">
+    <header>
+      <div class="tag">X LONG POST · 图文预览版</div>
+      <h1>《苍翠瀑谷：齿轮与炉火》V14 到 V15 全流程重制复盘</h1>
+      <div class="meta">纯文本发帖版见同目录 twitter_long_post.txt ｜ 可玩版本见 emerald_cascade_Demo2Game_v15.html</div>
+    </header>
+    <p>很多人做完一个 H5 小游戏，跑通了移动和攻击，就以为做完了。</p><p>其实那时候，它离一款真正能让人玩进去的游戏，中间还隔着一整套工程细节。</p><p>今天拿我之前做的一个单文件像素横版游戏《苍翠瀑谷：齿轮与炉火》做了一次彻底的底层翻修。</p><p>没有换引擎，依然是纯原生 HTML5 Canvas 单文件，把所有像素美术资源原封不动保留了下来。</p><p>但从玩家打开页面的第一秒，到 Boss 战的最后一刀，我把整套体验按商业独立游戏的标准重写了一遍。</p><p>如果你也在用 AI 写网页游戏，总觉得做出来的东西有一股廉价的玩具感，这篇复盘应该能帮你省掉不少弯路。</p><figure class="shot"><img src="images/emerald-cascade/compare_01_onboarding_and_hud.png" alt="配图1：images/compare_01_onboarding_and_hud.png" /><figcaption>配图1：images/compare_01_onboarding_and_hud.png</figcaption></figure><p>第一层，先砍掉首屏那堵让人想关页面的文字墙。</p><p>原来的 V14 版本一进游戏，正中央先弹一个大框，密密麻麻写满三段操作说明。</p><p>更致命的是，顶部悬浮导航栏在横屏下折成了两行，直接盖住了右上角的任务目标文字。</p><p>玩家还没开始跳第一步，视觉重心就被乱糟糟的界面打散了。</p><p>这次重制我直接拿掉了首屏阻断弹窗，把帮助说明收进顶栏的问号按钮里。</p><p>顶栏也压成了一条单行细胶囊，严格避开左上角的头像血条和右上角的金币任务框。</p><p>同时在场景里加入了世界空间的动态箭头和靠近触发的短角标，推箱子、拧阀门、找铁匠锻造，不需要读说明书，看画面自己就懂。</p><figure class="shot"><img src="images/emerald-cascade/compare_02_l1_combat_chemistry.png" alt="配图2：images/compare_02_l1_combat_chemistry.png" /><figcaption>配图2：images/compare_02_l1_combat_chemistry.png</figcaption></figure><p>第二层，把平面的砍杀变成有因果链条的系统化学反应。</p><p>旧版本里三个职业虽然能切，但打怪基本都是各自为战，数值互不干扰，打两分钟就腻了。</p><p>我在底层加了一套水、火、电三元素化学矩阵。</p><p>剑士三段斩的终结技和炉火会附着火元素，弓手穿过瀑布或水柱射出的箭会自动变成水箭，机械师的扳手自带感电属性。</p><p>水遇电触发感电连锁，不仅双倍伤害加定身，还会拉出锯齿状闪电链劈向周围的小怪。</p><p>火遇水触发蒸汽爆发，炸出一圈带击退的范围气浪。</p><p>火遇电则是高伤超载轰鸣。</p><p>配合四芒星受击闪光、双层扩散冲击波环、分级顿帧和方向性镜头后坐力，每一刀落下去，屏幕会真正给到你反馈。</p><figure class="shot"><img src="images/emerald-cascade/compare_03_l3_boss_sanctuary.png" alt="配图3：images/compare_03_l3_boss_sanctuary.png" /><figcaption>配图3：images/compare_03_l3_boss_sanctuary.png</figcaption></figure><p>第三层，用光照纵深和红条打断重构 Boss 战的节奏。</p><p>看前后对比图最直观的地方，其实不是角色变了，而是整个第三关石像圣殿的空气变了。</p><p>旧版 Boss 房依然用着第一关那套刺眼的纯青色天空，傀儡站着像贴在白纸上的剪纸，脚下连个影子都没有。</p><p>新版把圣殿切成了深邃的暮色翡翠天光，进入二阶段狂暴时，整片天色和屏幕边缘的暗角会顺着情绪慢慢转成暗红。</p><p>所有角色、怪物、木箱和 Boss 脚下都加了动态高度耦合椭圆阴影，起跳越高阴影越淡越小。</p><p>最底层再叠一层 1.18 倍速的前景视差剪影和加色光晕，2.5D 的微缩舞台感一下就立住了。</p><p>玩法上给石像傀儡加了红色蓄力读条，看到它举手蓄力时，切机械师贴身敲一扳手，或者触发元素反应，就能直接打断技能。</p><p>打断瞬间会触发短慢动作、微距拉近镜头、爆金币和双倍暴击窗口，动作游戏的爽点其实就是这零点几秒的奖励。</p><figure class="shot"><img src="images/emerald-cascade/compare_04_mobile_landscape.png" alt="配图4：images/compare_04_mobile_landscape.png" /><figcaption>配图4：images/compare_04_mobile_landscape.png</figcaption></figure><p>第四层，藏在画面背后、但最影响手感的四个底层工程坑。</p><p>第一是数值别靠拍脑袋。</p><p>我用蒙特卡洛模拟器把三关各跑了 300 轮战斗仿真，第一关和第二关校准到休闲胜率 70% 到 80%、战术胜率 100% 的健康区间，第三关刻意做成必须学会打断机制才能过关的战术墙。</p><p>第二是音频引擎。</p><p>原来用 setInterval 播 BGM，切标签页或者稍微掉帧节拍就会漂移。</p><p>现在全部换成 Web Audio API 的 currentTime 提前量调度器，自带暂停压低音量和切后台自动挂起，音效也改成了白噪声滤波叠加低频下潜的分层物理拟音。</p><p>第三是操作宽容度。</p><p>除了跳跃缓冲和土狼时间，这次把攻击、冲刺和切职业都加上了 120 毫秒的输入缓冲，搓招不再吞指令。</p><p>第四是存档与防崩。</p><p>本地存档改成了带版本号的 schema 包装，老版本存档能无痛迁移。</p><p>主循环也把 requestAnimationFrame 提到了最顶行并包了异常隔离，就算单帧出现意外，整个游戏也不会卡死黑屏。</p><p>做完这些以后，我在无头浏览器里跑了桌面端和手机横屏多视口截图，又跑了 20 步连续按键压测，60 帧稳跑，零控制台报错。</p><p>其实 AI 写代码最容易让人产生一种错觉，觉得画面出来了就是成品。</p><p>但真正拉开差距的，永远是那些没人主动提、玩家却一上手就能摸出来的细微阻力。</p><p>把阻力一项一项磨平，玩具才会变成作品。</p><p>压缩包里放了完整的 V15 可玩单文件、四张前后对比大图、原图素材和 300 轮平衡性仿真报告，拿去直接拆代码看就行。</p>
+  </article>
+</body>
+</html>

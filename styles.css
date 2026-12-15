@@ -1065,3 +1065,118 @@ body:not(.mode-ring) .stage-ring-guide { opacity: 0; }
   .work-card-body { grid-template-columns: 1fr; }
   .work-card-art { border-left: none; border-top: 1px solid var(--hairline); padding: 10px 0 0; }
 }
+
+
+/* ============ 按日期归档时间轴（BY DATE ARCHIVE） ============ */
+.hub-date-view {
+  margin-top: 22px;
+}
+.date-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid rgba(17, 17, 17, 0.12);
+}
+.date-pill {
+  appearance: none;
+  background: transparent;
+  border: 1px solid rgba(17, 17, 17, 0.2);
+  color: #141414;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.date-pill:hover {
+  border-color: #141414;
+}
+.date-pill.active {
+  background: #141414;
+  color: #F2F1EE;
+  border-color: #141414;
+}
+.date-group {
+  margin-bottom: 28px;
+}
+.date-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(17, 17, 17, 0.18);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.date-group-day {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #141414;
+}
+.date-group-cnt {
+  font-size: 11px;
+  color: rgba(17, 17, 17, 0.52);
+  letter-spacing: 0.08em;
+}
+.date-item-list {
+  display: flex;
+  flex-direction: column;
+}
+.date-item-row {
+  display: grid;
+  grid-template-columns: 98px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 10px;
+  border-bottom: 1px solid rgba(17, 17, 17, 0.08);
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.15s ease;
+}
+.date-item-row:hover {
+  background: rgba(17, 17, 17, 0.04);
+}
+.date-item-cat {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 3px 7px;
+  border: 1px solid rgba(17, 17, 17, 0.22);
+  border-radius: 3px;
+  text-align: center;
+  color: #141414;
+  white-space: nowrap;
+}
+.date-item-cat.cat-game { border-color: #C84B31; color: #C84B31; }
+.date-item-cat.cat-article { border-color: #1d5b8c; color: #1d5b8c; }
+.date-item-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #141414;
+}
+.date-item-sub {
+  font-size: 12.5px;
+  color: rgba(17, 17, 17, 0.62);
+  margin-top: 2px;
+}
+.date-item-arrow {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  color: #C84B31;
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .date-item-row {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .date-item-cat {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

@@ -5,101 +5,109 @@
 (function () {
   const HUB_WORKS = [
     {
-      id: 'atelier-guzi',
+      id: 'wild-pixel-rush',
       num: '01',
+      title: '荒野像素狂潮 · DEMO2GAME',
+      subtitle: '四元素化学反应、动态远古祭坛悬赏、巨兽红条破招与稳态防晕镜头像素肉鸽',
+      meta: 'PIXEL ROGUELIKE // 331 KB ZERO-CDN HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'https://bestpfp.com/sites/wild-pixel-rush/',
+      date: '2026-12-15',
+      year: '2026-12-15',
+      svg: 'grid'
+    },
+    {
+      id: 'emerald-cascade',
+      num: '02',
+      title: '苍翠瀑谷：齿轮与炉火 · V15',
+      subtitle: '蒸汽奇幻策略三消塔防 · Demo2Game 十维全链路重制版',
+      meta: 'MATCH-3 TOWER DEFENSE // SELF-CONTAINED HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      url: 'https://bestpfp.com/sites/emerald-cascade/',
+      date: '2026-12-14',
+      year: '2026-12-14',
+      svg: 'dial'
+    },
+    {
+      id: 'demo2game-skill',
+      num: '03',
+      title: 'DEMO2GAME · 开源游戏工作流',
+      subtitle: '把 AI 玩具 Demo 锻造成可发布游戏的十维工程规范与蒙特卡洛仿真脚本库',
+      meta: 'OPEN-SOURCE AGENT SKILL // GITHUB ZQINGDUT/DEMO2GAME',
+      cat: 'tool',
+      catLabel: 'TOOLS',
+      url: 'https://github.com/zqingdut/Demo2Game',
+      date: '2026-12-14',
+      year: '2026-12-14',
+      svg: 'doc'
+    },
+    {
+      id: 'article-wild-pixel-rush',
+      num: '04',
+      title: '荒野像素狂潮 · Demo2Game 全链路重制复盘',
+      subtitle: '从 21.7 MB 易白屏原型到 331 KB 秒开成品，含 5 张高清前后对比图',
+      meta: 'ILLUSTRATED TECH POST // 2026-12-14',
+      cat: 'article',
+      catLabel: 'ARTICLES',
+      url: 'articles/2026-12-14-wild-pixel-rush-demo2game.html',
+      date: '2026-12-14',
+      year: '2026-12-14',
+      svg: 'doc'
+    },
+    {
+      id: 'article-emerald-cascade',
+      num: '05',
+      title: '苍翠瀑谷 · 视觉、化学反应与手感重制复盘',
+      subtitle: '手绘风格锚定、序列帧去抖、Boss 破招与蒙特卡洛数值实测记录',
+      meta: 'ILLUSTRATED TECH POST // 2026-12-14',
+      cat: 'article',
+      catLabel: 'ARTICLES',
+      url: 'articles/2026-12-14-emerald-cascade-demo2game.html',
+      date: '2026-12-14',
+      year: '2026-12-14',
+      svg: 'doc'
+    },
+    {
+      id: 'atelier-guzi',
+      num: '06',
       title: 'ATELIER GUZI',
       subtitle: '高定谷子暗房品相鉴定工坊 · 3D 全息与流沙物理引擎',
       meta: '3D HOLOGRAPHIC CRAFT APP // INTERACTIVE PROTOTYPE',
       cat: 'visual',
       catLabel: '3D & VISUAL',
-      featured: true,
       url: 'https://bestpfp.com/sites/atelier_guzi/',
-      year: '2026.12',
+      date: '2026-12-08',
+      year: '2026-12-08',
       svg: 'crystal'
     },
     {
-      id: 'vivid-vellum',
-      num: '02',
-      title: 'VIVID VELLUM',
-      subtitle: '手绘过程记录与笔触回放画室',
-      meta: 'VECTOR & BRUSH STUDIO',
-      cat: 'visual',
-      catLabel: '3D & VISUAL',
-      url: 'https://bestpfp.com/sites/vivid-vellum/',
-      year: '2026.11',
-      svg: 'curve'
-    },
-    {
-      id: 'road-rash-95',
-      num: '03',
-      title: 'ROAD RASH 95',
-      subtitle: '复古 3D 公路飙车网页游戏复刻',
-      meta: 'RETRO WEB GAME // 1995 ARCHIVE',
-      cat: 'game',
-      catLabel: 'GAMES',
-      url: 'https://bestpfp.com/sites/road_rash_95/',
-      year: '2026.11',
-      svg: 'road'
-    },
-    {
-      id: 'still-gallery',
-      num: '04',
-      title: 'STILL GALLERY · 壁纸图库',
-      subtitle: '低噪点审美壁纸与视觉定格陈列室',
-      meta: 'CURATED WALLPAPER ARCHIVE // FISH.01AI.FUN',
-      cat: 'visual',
-      catLabel: '3D & VISUAL',
-      url: 'https://fish.bestpfp.com/',
-      year: '2026.11',
-      svg: 'frame'
-    },
-    {
       id: 'cangyuan-gubiao',
-      num: '05',
+      num: '07',
       title: '苍原古表',
       subtitle: '交互式古表与动态时间视觉装置',
       meta: 'INTERACTIVE HOROLOGY // WEB CANVAS',
       cat: 'visual',
       catLabel: '3D & VISUAL',
       url: 'https://bestpfp.com/sites/cangyuan_gubiao/',
-      year: '2026.12',
+      date: '2026-12-06',
+      year: '2026-12-06',
       svg: 'dial'
     },
     {
       id: 'sanxiao-hero',
-      num: '06',
+      num: '08',
       title: 'SANXIAO HERO · 三消英雄',
       subtitle: '轻量 H5 策略三消小游戏',
       meta: 'HTML5 MATCH-3 PROTOTYPE',
       cat: 'game',
       catLabel: 'GAMES',
       url: 'https://bestpfp.com/sites/sanxiao-hero/',
-      year: '2026.12',
+      date: '2026-12-04',
+      year: '2026-12-04',
       svg: 'grid'
-    },
-    {
-      id: 'md-workbench',
-      num: '07',
-      title: 'MD WORKBENCH',
-      subtitle: '图片转 Markdown 与排版工作台',
-      meta: 'IMAGE-TO-MARKDOWN TOOL',
-      cat: 'tool',
-      catLabel: 'TOOLS',
-      url: 'tools/md-workbench.html',
-      year: '2026.11',
-      svg: 'doc'
-    },
-    {
-      id: 'article-extractor',
-      num: '08',
-      title: '文章提取 · EXTRACTOR',
-      subtitle: '从长截图智能还原标题与正文结构',
-      meta: 'OCR & ARTICLE STRUCTURING TOOL',
-      cat: 'tool',
-      catLabel: 'TOOLS',
-      url: 'tools/article-extractor.html',
-      year: '2026.11',
-      svg: 'scan'
     },
     {
       id: 'holo-parallax-card',
@@ -110,29 +118,110 @@
       cat: 'game',
       catLabel: 'GAMES',
       url: 'game/9_16_2_5d.html',
-      year: '2026.12',
+      date: '2026-12-02',
+      year: '2026-12-02',
       svg: 'frame'
     },
     {
-      id: 'wild-pixel-rush',
+      id: 'vivid-vellum',
       num: '10',
-      title: '荒野像素狂潮 · DEMO2GAME',
-      subtitle: '四元素化学反应、动态远古祭坛悬赏与巨兽红条破招像素肉鸽',
-      meta: 'PIXEL ROGUELIKE // DEMO2GAME 10-PILLAR OVERHAUL',
+      title: 'VIVID VELLUM',
+      subtitle: '手绘过程记录与笔触回放画室',
+      meta: 'VECTOR & BRUSH STUDIO',
+      cat: 'visual',
+      catLabel: '3D & VISUAL',
+      url: 'https://bestpfp.com/sites/vivid-vellum/',
+      date: '2026-11-26',
+      year: '2026-11-26',
+      svg: 'curve'
+    },
+    {
+      id: 'road-rash-95',
+      num: '11',
+      title: 'ROAD RASH 95',
+      subtitle: '复古 3D 公路飙车网页游戏复刻',
+      meta: 'RETRO WEB GAME // 1995 ARCHIVE',
       cat: 'game',
       catLabel: 'GAMES',
-      url: 'https://bestpfp.com/sites/wild-pixel-rush/',
-      year: '2026.12',
-      svg: 'grid'
+      url: 'https://bestpfp.com/sites/road_rash_95/',
+      date: '2026-11-22',
+      year: '2026-11-22',
+      svg: 'road'
+    },
+    {
+      id: 'still-gallery',
+      num: '12',
+      title: 'STILL GALLERY · 壁纸图库',
+      subtitle: '低噪点审美壁纸与视觉定格陈列室',
+      meta: 'CURATED WALLPAPER ARCHIVE // BESTPFP.COM',
+      cat: 'visual',
+      catLabel: '3D & VISUAL',
+      url: 'https://fish.bestpfp.com/',
+      date: '2026-11-18',
+      year: '2026-11-18',
+      svg: 'frame'
+    },
+    {
+      id: 'md-workbench',
+      num: '13',
+      title: 'MD WORKBENCH',
+      subtitle: '图片转 Markdown 与排版工作台',
+      meta: 'IMAGE-TO-MARKDOWN TOOL',
+      cat: 'tool',
+      catLabel: 'TOOLS',
+      url: 'tools/md-workbench.html',
+      date: '2026-11-15',
+      year: '2026-11-15',
+      svg: 'doc'
+    },
+    {
+      id: 'article-extractor',
+      num: '14',
+      title: '文章提取 · EXTRACTOR',
+      subtitle: '从长截图智能还原标题与正文结构',
+      meta: 'OCR & ARTICLE STRUCTURING TOOL',
+      cat: 'tool',
+      catLabel: 'TOOLS',
+      url: 'tools/article-extractor.html',
+      date: '2026-11-12',
+      year: '2026-11-12',
+      svg: 'scan'
     }
   ];
 
   const HUB_ESSAYS = [
     {
-      id: 'essay-01',
+      id: 'essay-wpr-demo2game',
       num: '01',
+      title: '荒野像素狂潮 · Demo2Game 十维全链路重制复盘',
+      date: '2026-12-14',
+      read: '8 MIN READ',
+      summary: '把 21.7 MB 易白屏的 Phaser 4 原型打磨成 331 KB 零外链成品：手绘 12 枚像素图标、足部锚定去抖、四元素化学反应、动态悬赏与 Boss 红条破招全记录。',
+      paragraphs: [
+        '很多人做完一个 H5 小游戏原型，跑通了基础移动和自动射击，就以为大功告成了。但真正丢给玩家试玩，往往撑不过两分钟。',
+        '这次用开源技能 Demo2Game 对《荒野像素狂潮》做了全链路重制：12 枚手绘 16-bit 像素图标替代扁平弹窗，21.7 MB 资源压至 129 KB，蒙特卡洛 300 轮仿真校准六波次难度墙，并补齐四元素化学反应、远古祭坛悬赏与 Boss 蓄力打断。',
+        '点击下方「查看全文 ↗」可阅读含 5 张高清前后对比图的完整图文页面。'
+      ],
+      url: 'articles/2026-12-14-wild-pixel-rush-demo2game.html'
+    },
+    {
+      id: 'essay-ec-demo2game',
+      num: '02',
+      title: '苍翠瀑谷：齿轮与炉火 · 策略三消塔防重制实录',
+      date: '2026-12-14',
+      read: '6 MIN READ',
+      summary: '记录如何用 Demo2Game 工作流重构三消塔防的视觉质感、精灵图切分、元素联动与 Boss 战术墙体验，附 4 张高清前后对比图。',
+      paragraphs: [
+        '把原版扁平三消塔防原型升级至 V15 独立单文件成品，重点解决了新手引导冗余、美术风格割裂与 Boss 战缺乏交互破招的问题。',
+        '点击下方「查看全文 ↗」可查看完整对比图文与数值报告。'
+      ],
+      url: 'articles/2026-12-14-emerald-cascade-demo2game.html'
+    },
+    {
+      id: 'essay-01',
+      num: '03',
       title: '交互的建筑学：为什么高信噪比界面更耐看',
-      date: 'DEC 08',
+      date: '2026-12-08',
       read: '5 MIN READ',
       summary: '从视觉皮层的处理流畅度出发，拆解如何通过 75% 留白、1px 发丝秩序与克制的单点焦色消除数字疲劳。',
       paragraphs: [
@@ -144,9 +233,9 @@
     },
     {
       id: 'essay-02',
-      num: '02',
+      num: '04',
       title: '在单文件 H5 里手搓 12mm 亚克力流沙光学',
-      date: 'DEC 03',
+      date: '2026-12-03',
       read: '7 MIN READ',
       summary: '记录 ATELIER GUZI 从薄膜干涉着色器、IOR 景深视差到 WebAudio 物理声学合成的工程实践。',
       paragraphs: [
@@ -157,9 +246,9 @@
     },
     {
       id: 'essay-03',
-      num: '03',
+      num: '05',
       title: '把个人网站当作长期演进的超媒体档案',
-      date: 'NOV 28',
+      date: '2026-11-28',
       read: '4 MIN READ',
       summary: '拒绝平台算法裹挟，用零依赖静态站点 + 自动化部署工作流沉淀游戏、图库、工具与声音记录。',
       paragraphs: [
@@ -263,10 +352,91 @@
   const tabsEl = document.getElementById('hubTabs');
   const countEl = document.getElementById('hubCount');
   const gridEl = document.getElementById('hubGrid');
+  const dateViewEl = document.getElementById('hubDateView');
 
   if (!leadEl || !worksEl || !essayListEl) return;
 
   let activeCat = 'all';
+  let activeDateFilter = 'all';
+
+  function renderDateArchive(selectedDate) {
+    if (!dateViewEl) return;
+    activeDateFilter = selectedDate || 'all';
+    const allItems = HUB_WORKS.map((w) => ({
+      date: w.date || w.year || '2026-12-01',
+      title: w.title,
+      subtitle: w.subtitle,
+      cat: w.cat,
+      catLabel: w.catLabel,
+      url: w.url
+    }));
+    // Include essays that are not already represented in HUB_WORKS by URL
+    const existingUrls = new Set(allItems.map((i) => i.url));
+    HUB_ESSAYS.forEach((e) => {
+      if (!existingUrls.has(e.url)) {
+        allItems.push({
+          date: e.date || '2026-11-28',
+          title: e.title,
+          subtitle: e.summary,
+          cat: 'article',
+          catLabel: 'ESSAYS',
+          url: e.url
+        });
+      }
+    });
+    allItems.sort((a, b) => b.date.localeCompare(a.date));
+    const uniqueDates = Array.from(new Set(allItems.map((i) => i.date)));
+    const visible = activeDateFilter === 'all'
+      ? allItems
+      : allItems.filter((i) => i.date === activeDateFilter);
+
+    const pillsHtml = [
+      `<button class="date-pill${activeDateFilter === 'all' ? ' active' : ''}" data-date="all" type="button">ALL DATES (${allItems.length})</button>`,
+      ...uniqueDates.map((d) => `<button class="date-pill${activeDateFilter === d ? ' active' : ''}" data-date="${d}" type="button">${d}</button>`)
+    ].join('');
+
+    const grouped = new Map();
+    visible.forEach((item) => {
+      if (!grouped.has(item.date)) grouped.set(item.date, []);
+      grouped.get(item.date).push(item);
+    });
+
+    const groupsHtml = Array.from(grouped.entries()).map(([day, items]) => {
+      const rows = items.map((it) => {
+        const ext = isExternal(it.url) ? ' target="_blank" rel="noopener"' : '';
+        return `
+          <a class="date-item-row" href="${it.url}"${ext}>
+            <span class="date-item-cat cat-${it.cat}">${it.catLabel}</span>
+            <div>
+              <div class="date-item-title">${it.title}</div>
+              <div class="date-item-sub">${it.subtitle}</div>
+            </div>
+            <span class="date-item-arrow">OPEN ↗</span>
+          </a>
+        `;
+      }).join('');
+      return `
+        <div class="date-group">
+          <div class="date-group-head">
+            <span class="date-group-day">${day}</span>
+            <span class="date-group-cnt">${String(items.length).padStart(2, '0')} ITEMS</span>
+          </div>
+          <div class="date-item-list">${rows}</div>
+        </div>
+      `;
+    }).join('');
+
+    dateViewEl.innerHTML = `<div class="date-filter-bar">${pillsHtml}</div>${groupsHtml}`;
+    countEl.textContent = `${String(visible.length).padStart(2, '0')} ITEMS · ${String(uniqueDates.length).padStart(2, '0')} DATES`;
+  }
+
+  if (dateViewEl) {
+    dateViewEl.addEventListener('click', (e) => {
+      const pill = e.target.closest('.date-pill');
+      if (!pill) return;
+      renderDateArchive(pill.dataset.date || 'all');
+    });
+  }
 
   function isExternal(url) {
     return /^https?:\/\//i.test(url);
@@ -292,7 +462,7 @@
       <a class="work-card" href="${item.url}"${ext}>
         <div class="work-card-head">
           <span class="work-card-title">${item.num} · ${item.title}</span>
-          <span class="work-card-tag">${item.catLabel} ↗</span>
+          <span class="work-card-tag">${item.date || item.year} · ${item.catLabel} ↗</span>
         </div>
         <div class="work-card-body">
           <div class="work-card-copy">
@@ -319,11 +489,19 @@
 
   function renderHub(cat) {
     activeCat = cat;
+    if (cat === 'date' && dateViewEl) {
+      gridEl.style.display = 'none';
+      dateViewEl.style.display = 'block';
+      renderDateArchive(activeDateFilter);
+      return;
+    }
+    if (dateViewEl) dateViewEl.style.display = 'none';
+    gridEl.style.display = '';
     const showEssays = cat === 'all' || cat === 'article';
     const showPodcast = cat === 'all' || cat === 'podcast';
     const filteredWorks = cat === 'all'
       ? HUB_WORKS
-      : (cat === 'article' || cat === 'podcast')
+      : cat === 'podcast'
         ? []
         : HUB_WORKS.filter((w) => w.cat === cat);
 

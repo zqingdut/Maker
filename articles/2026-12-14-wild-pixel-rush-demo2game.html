@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>荒野像素狂潮 · Demo2Game 全链路优化复盘（推特长文图文预览）</title>
+<style>
+body { background:#0f1419; color:#e7e9ea; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC",sans-serif; margin:0; padding:32px 16px; line-height:1.75; }
+.wrap { max-width:740px; margin:0 auto; background:#16181c; border:1px solid #2f3336; border-radius:16px; padding:28px 32px; }
+h1 { font-size:22px; color:#f4c653; margin-top:0; border-bottom:1px solid #2f3336; padding-bottom:14px; }
+p { margin:0 0 14px; font-size:16px; }
+figure { margin:20px 0 24px; background:#0b0e11; border:1px solid #2f3336; border-radius:12px; overflow:hidden; }
+figure img { display:block; width:100%; height:auto; }
+figcaption { padding:10px 14px; font-size:13px; color:#8b98a5; }
+</style>
+</head>
+<body>
+<div style="max-width:740px;margin:0 auto 16px;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#8b98a5"><a href="../index.html" style="color:#f4c653;text-decoration:none;font-weight:700">← 返回 MAKER® 个人主页</a><span>2026-12-14 · Demo2Game 工程复盘</span></div>
+<div class="wrap">
+<h1>荒野像素狂潮 · Demo2Game 全链路重制复盘（X 长文图文预览）</h1>
+<p>很多人做完一个 H5 小游戏原型，跑通了基础移动和自动射击，就以为大功告成了。</p>
+<p>但真正把包丢给玩家试玩，往往撑不过两分钟就会被关掉。</p>
+<p>不是代码写得不够多，而是它依然停留在“能跑的 Demo”阶段，离“让人想再开一局的可靠产品”之间，隔着一整套工程和设计标准。</p>
+<p>今天我拿一个现成的 TypeScript 加 Phaser 4 像素肉鸽原型《荒野像素狂潮》做了一次全链路重制，从任务资源、技能体系、角色动作到核心玩法全部推倒打磨，顺便把背后跑通这套流程的 Demo2Game 技能拆开讲清楚。</p>
+<p>先说清楚 Demo2Game 到底是个什么东西。</p>
+<p>它不是某个单一的画图提示词，也不是只改改 CSS 皮肤的美化脚本。</p>
+<p>它是一套把独立游戏工作室标准压进 AI 工作流的十维全链路规范，涵盖系统级元素化学规则、任天堂起承转合关卡节奏、蒙特卡洛战斗数值仿真、风格锚定的手绘 UI 精灵表切分、角色序列帧足部锚定去抖、2.5D 纵深运镜、分级顿帧打击感、Lookahead 音频压限、120 毫秒输入缓冲与版本化存档，以及最后的无头浏览器多视口压力测试。</p>
+<p>说白了，就是强迫 AI 不再凭感觉写代码，而是像成熟游戏团队一样，先算数值、再产资产、再写手感、最后跑自动化验收。</p>
+<p>把原版《荒野像素狂潮》拉出来做体检时，问题其实非常典型。</p>
+<p>第一眼看过去，原版虽然有一套不错的 16 位像素角色图，但整个 UI 还是典型的程序员暗紫细框弹窗，按钮发平，数字挤在血条里几乎看不清。</p>
+<p>更致命的是工程隐患，原版直接外链了 CDN 上的 Phaser 脚本，只要离线或者遇到证书受限环境就会直接白屏报错，而且未压缩的原始 PNG 贴图堆了足足 21.7 MB，移动端加载非常吃力。</p>
+<figure><img src="images/wild-pixel-rush/compare_01_title_and_ui.png" alt="配图1：标题页与暗黑奇幻 UI 材质前后对比"><figcaption>配图1：标题页与暗黑奇幻 UI 材质前后对比</figcaption></figure>
+<p>第一刀，先动美术资源管线和界面质感。</p>
+<p>我们没有用扁平 SVG 去凑合图标，而是直接锚定主角和熔岩巨兽的 16 位暗黑奇幻像素画风，生成了一整张 4 乘 3 的手绘像素技能与任务图标表，再通过脚本自动色度抠图去紫边，切出破甲连弩、疾风回旋斧、熔岩火球、寒霜晶环、疾影飞翼靴、过载星芒、蜡封悬赏令、远古祭坛灯笼等 12 枚独立资产。</p>
+<p>同时对原版所有 8 乘 4 角色与怪物序列帧做了足部锚定校准，把原本魔蝠 52 像素、水灵 18 像素的帧间上下抖动彻底抹平，再统一转成无损锐利的 WebP 精灵带嵌入单文件。</p>
+<p>整套资源体积从 21.7 MB 直接压到 129 KB，最终零外链单文件成品只有 330 KB，在任何离线环境或手机浏览器都能秒开。</p>
+<figure><img src="images/wild-pixel-rush/showcase_05_painted_pixel_icons.png" alt="配图2：风格锚定 16-bit 手绘像素图标资产表"><figcaption>配图2：风格锚定 16-bit 手绘像素图标资产表</figcaption></figure>
+<p>第二刀，砍向玩法空心化和纯挂机无聊感。</p>
+<p>原版游戏只有一条规则，站着等 22 秒刷下一波怪，地上掉满宝石却没有任何探索和走位动机，地图里的石碑和河流基本只是背景贴图。</p>
+<p>重制后我们引入了两个最能让玩家瞬间察觉质变的系统，动态荒野悬赏任务和四元素化学反应矩阵。</p>
+<p>进局不再是干等倒计时，屏幕正上方会实时刷出荒野悬赏令，比如沿金色信标去占领远古祭坛坚守 5 秒、限时清剿魔物或者触发三次元素反应，完成后祭坛直接震荡空投悬赏宝箱，给玩家源源不断的短期目标。</p>
+<p>武器之间也不再各打各的，河畔和水灵自带潮湿附着，配合回旋斧的风、火球的灼烧、晶环的霜冻和雷电连锁，可以打出水雷感电连锁、火风烈焰风暴、冰雷超导碎裂、水火蒸汽爆发四种连锁反应。</p>
+<p>同时补上了两个高爽感主动操作键，按 Space 触发带残影和无敌帧的疾影翻滚，按 E 释放荒野过载爆发，并且给两个按键都加上了 120 毫秒的输入缓冲，提前一丁点按键也能丝滑接上。</p>
+<figure><img src="images/wild-pixel-rush/compare_02_combat_chemistry_quest.png" alt="配图3：动态远古祭坛悬赏 + 四元素化学反应矩阵前后对比"><figcaption>配图3：动态远古祭坛悬赏 + 四元素化学反应矩阵前后对比</figcaption></figure>
+<p>第三刀，是数值节奏和 Boss 交互的重塑。</p>
+<p>以前做关卡数值全靠拍脑袋，要么前五波一路平推睡着，要么突然数值爆炸把人秒了。</p>
+<p>这次在写代码前，先用蒙特卡洛战斗仿真脚本把 6 波起承转合战役各跑了 300 轮对局，专门校准第 3 波精英哥布林酋长和第 6 波熔岩巨兽这两道战术墙。</p>
+<p>最终仿真结果非常清晰，第 3 波纯站桩胜率只有 16%，而善用走位、化学反应和主动破招的战术胜率是 100%；第 6 波熔岩巨兽站桩胜率归零，战术胜率依然稳在 100% 且剩余血量控制在 43.9% 的紧张区间。</p>
+<p>落到实机画面里，就是给 Boss 加上了二阶段猩红压迫暗角和肉眼可见的地面红圈蓄力条。</p>
+<p>当熔岩巨兽开始蓄力重踏时，顶部悬赏会切到破招处决，玩家看准时机按 E 释放过载爆发或引爆元素反应，可以直接打断蓄力，触发 0.28 倍慢动作、镜头拉近、四芒星爆裂和两倍易伤窗口，顺带爆出一地金币。</p>
+<p>动作和打击感也全部补齐，主角移动自带速度倾角，射击带挤压拉伸后坐力，受击和暴击匹配 28 到 85 毫秒的分级顿帧，河流加了流动波光和岸边泡沫，四角叠加了 2.5D 前景树冠视差和漂浮萤火虫。</p>
+<figure><img src="images/wild-pixel-rush/compare_03_boss_interrupt_depth.png" alt="配图4：熔岩巨兽二阶段红雾 + 红条蓄力可打断前后对比"><figcaption>配图4：熔岩巨兽二阶段红雾 + 红条蓄力可打断前后对比</figcaption></figure>
+<p>第四刀，是音频与工程可靠性的兜底。</p>
+<p>所有音频改用 Web Audio Lookahead 调度合成暗黑奇幻主旋律与分层物理音效，Boss 战自动切入高燃变奏，暂停自动压低背景音量，切后台自动挂起避免爆音。</p>
+<p>存档升级为带 schemaVersion 的版本化迁移结构，主循环包裹防崩兜底与最大帧间隔钳制，HUD 做了脏值比对避免无意义的 DOM 抖动。</p>
+<p>移动端竖屏也做了专门布局，底部左右手拇指区直接放置疾影翻滚和过载爆发实体触控键，配合全屏虚拟摇杆，手机上同样能精准走位破招。</p>
+<p>最后一步，把 330 KB 的单文件塞进无头 Chromium，在桌面端、手机竖屏和手机横屏三个视口跑完 20 步交互压力测试，确认零控制台报错、零帧循环异常、升级弹窗与暂停恢复全部通过，连波次横幅和 Boss 蓄力条之间几像素的遮挡都在看图审核阶段当场修平。</p>
+<figure><img src="images/wild-pixel-rush/compare_04_mobile_responsive.png" alt="配图5：移动端竖屏触控技能栏与战斗反馈前后对比"><figcaption>配图5：移动端竖屏触控技能栏与战斗反馈前后对比</figcaption></figure>
+<p>回头看整个过程，从 21.7 MB 容易白屏的原型，打磨成 330 KB 秒开、有悬赏有化学反应有红条破招的完整成品，靠的不是堆砌华丽形容词，而是把每一处玩家能摸到、看到、听到的体验细节，都变成可量化、可验证的工程步骤。</p>
+<p>这就是 Demo2Game 这套技能真正做的事情，它把做游戏的审美和直觉，翻译成了 AI 也能严格执行的工业级流水线。</p>
+<p>如果你也在用 AI 写游戏原型，别急着在第一版跑通就停手，试着用数据验一遍数值，用实机截图审一遍画面，把主动交互和反馈补齐，你会发现同一个题材完全可以做出两个世代的差距。</p>
+</div></body></html>
