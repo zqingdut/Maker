@@ -1203,7 +1203,7 @@ function applyElement(e, elem) {
     game.reactions++;
     game.score += 35;
     game.hitStop = Math.max(game.hitStop, 0.048);
-    game.shake = Math.max(game.shake, 6);
+    /* calm camera: VFX/hitstop carries impact without constant shake */
     audio.play("chem");
     // Interrupt casting Boss on elemental reaction!
     if (e.isBoss && e.casting) interruptBossCast(e, "元素反应破招!");
@@ -1223,8 +1223,8 @@ function interruptBossCast(boss, label) {
   game.interrupts++;
   game.hitStop = 0.085;
   game.slowMo = 0.42;
-  game.zoomTarget = 1.07;
-  game.shake = 12;
+  game.zoomTarget = 1.0;
+  game.shake = 3.2;
   audio.play("interrupt");
   addRing(boss.x, boss.y, 150, "#ffe066", 6);
   addRing(boss.x, boss.y, 96, "#ff5533", 4);
@@ -1256,7 +1256,7 @@ function damageEnemy(e, baseAmt, color = "#ffffff", isCrit = false, fromReaction
   addImpactStar(e.x, e.y - 10, isCrit ? "#ffe575" : color, isCrit ? 18 : 11);
   if (isCrit && !fromReaction) {
     game.hitStop = Math.max(game.hitStop, 0.028);
-    game.shake = Math.max(game.shake, 3.5);
+    /* no crit shake */
   }
   if (e.hp <= 0) killEnemy(e);
 }
@@ -1267,8 +1267,8 @@ function killEnemy(e) {
   addBurstParticles(e.x, e.y - 10, e.isBoss ? "#ff8c38" : "#8cf59a", e.isBoss ? 32 : 10);
   if (e.isBoss) {
     game.slowMo = 0.55;
-    game.zoomTarget = 1.08;
-    game.shake = 16;
+    game.zoomTarget = 1.0;
+    game.shake = 4.0;
     audio.play("interrupt");
     addRing(e.x, e.y, 190, "#ffbe44", 6);
     addRing(e.x, e.y, 125, "#ff5030", 4);
@@ -1325,7 +1325,7 @@ function triggerBurst() {
   if (p.burstCd > 0) return false;
   p.burstCd = p.burstMaxCd;
   p.squashX = 1.42; p.squashY = 0.7;
-  game.shake = 10;
+  game.shake = 2.8;
   game.hitStop = 0.055;
   audio.play("burst");
   addRing(p.x, p.y, 210, "#ffe066", 6);
@@ -1550,15 +1550,28 @@ function stepSimulation(rawDt) {
   p.x = Math.max(60, Math.min(WORLD_SIZE - 60, p.x + p.vx * dt));
   p.y = Math.max(60, Math.min(WORLD_SIZE - 60, p.y + p.vy * dt));
 
-  // Camera smooth lead & trauma shake
-  const leadX = p.x + p.vx * 0.16;
-  const leadY = p.y + p.vy * 0.16;
-  game.camX += (leadX - game.camX) * Math.min(1, rawDt * 7.5);
-  game.camY += (leadY - game.camY) * Math.min(1, rawDt * 7.5);
-  if (game.shake > 0.1) {
-    game.shakeX = (Math.random() - 0.5) * game.shake * 2;
-    game.shakeY = (Math.random() - 0.5) * game.shake * 2;
-    game.shake *= Math.pow(0.06, rawDt);
+  // Calm, zero-dizziness camera: soft deadzone + world-clamped exponential follow + gentle damped micro-shake
+  const halfViewW = viewW * 0.5;
+  const halfViewH = viewH * 0.5;
+  const targetX = Math.max(halfViewW, Math.min(WORLD_SIZE - halfViewW, p.x));
+  const targetY = Math.max(halfViewH, Math.min(WORLD_SIZE - halfViewH, p.y));
+  const dxCam = targetX - game.camX;
+  const dyCam = targetY - game.camY;
+  const deadzone = 16;
+  const distCam = Math.hypot(dxCam, dyCam);
+  if (distCam > deadzone) {
+    const pull = (distCam - deadzone) / distCam;
+    const smooth = 1 - Math.exp(-9.5 * rawDt);
+    game.camX += dxCam * pull * smooth;
+    game.camY += dyCam * pull * smooth;
+  }
+  game.camX = Math.max(halfViewW, Math.min(WORLD_SIZE - halfViewW, game.camX));
+  game.camY = Math.max(halfViewH, Math.min(WORLD_SIZE - halfViewH, game.camY));
+  if (game.shake > 0.08) {
+    const osc = Math.sin(game.time * 52);
+    game.shakeX = Math.round(osc * game.shake);
+    game.shakeY = Math.round(Math.cos(game.time * 44) * game.shake * 0.65);
+    game.shake *= Math.exp(-16 * rawDt);
   } else { game.shake = game.shakeX = game.shakeY = 0; }
 
   // Shrine Quest Update
@@ -1596,7 +1609,7 @@ function stepSimulation(rawDt) {
       game.bossSpawned = true;
       spawnEnemy("boss", 330);
       audio.bossMode = true;
-      game.zoomTarget = 1.04;
+      game.zoomTarget = 1.0;
       setTimeout(() => { game.zoomTarget = 1.0; }, 900);
       assignNextQuest("interrupt");
     }
@@ -1661,7 +1674,7 @@ function stepSimulation(rawDt) {
         DOM.vignette.classList.add("phase2");
         showBanner(`${e.name} 进入狂暴二阶段!`, "boss");
         addRing(e.x, e.y, 180, "#ff4028", 5);
-        game.shake = 10;
+        game.shake = 2.8;
       }
       if (e.casting) {
         e.castTime += dt;
@@ -1670,7 +1683,7 @@ function stepSimulation(rawDt) {
           e.casting = false; e.castTime = 0; e.castCd = e.phase2 ? 4.2 : 5.4;
           addRing(e.x, e.y, 200, "#ff3b24", 6);
           addBurstParticles(e.x, e.y, "#ff5533", 24);
-          game.shake = 12;
+          game.shake = 3.2;
           audio.play("burst");
           if (Math.hypot(p.x - e.x, p.y - e.y) < 200) damagePlayer(e.dmg + 10);
         }
@@ -1767,7 +1780,7 @@ function damagePlayer(amt) {
   p.invuln = 0.65;
   p.hitFlash = 0.22;
   p.squashX = 1.25; p.squashY = 0.78;
-  game.shake = 7;
+  game.shake = 2.5;
   game.hitFlashTimer = 0.24;
   DOM.vignette.classList.add("hit");
   audio.play("hurt");
@@ -1863,10 +1876,11 @@ function renderWorld() {
   ctx.fillStyle = "#182012";
   ctx.fillRect(0, 0, viewW, viewH);
 
-  // Apply camera & zoom
-  ctx.translate(viewW / 2 + game.shakeX, viewH / 2 + game.shakeY);
-  ctx.scale(game.zoom, game.zoom);
-  ctx.translate(-game.camX, -game.camY);
+  // Apply pixel-snapped camera translation (zero pixel shimmer)
+  const snapCamX = Math.round(game.camX);
+  const snapCamY = Math.round(game.camY);
+  ctx.translate(Math.round(viewW / 2 + game.shakeX), Math.round(viewH / 2 + game.shakeY));
+  ctx.translate(-snapCamX, -snapCamY);
 
   const halfW = viewW / (2 * game.zoom) + 160;
   const halfH = viewH / (2 * game.zoom) + 160;
@@ -2128,20 +2142,13 @@ function renderWorld() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  // 10. 2.5D Foreground Canopy Parallax Silhouettes (Screen-space depth framing)
-  const parX = -(game.camX - WORLD_CENTER) * 0.08;
-  const parY = -(game.camY - WORLD_CENTER) * 0.08;
+  // 10. Calm Soft Corner Vignette (zero modulo teleporting)
   ctx.save();
-  ctx.fillStyle = "rgba(10,16,8,0.42)";
-  const corners = [
-    [parX % 220 - 40, parY % 220 - 30, 125],
-    [viewW + (parX % 220) + 20, parY % 220 - 20, 140],
-    [parX % 220 - 30, viewH + (parY % 220) + 30, 130],
-    [viewW + (parX % 220) + 30, viewH + (parY % 220) + 20, 145]
-  ];
-  for (const [cx, cy, rad] of corners) {
-    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
-  }
+  const vg = ctx.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.38, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.72);
+  vg.addColorStop(0, "rgba(10,14,8,0)");
+  vg.addColorStop(1, "rgba(10,14,8,0.38)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, viewW, viewH);
   ctx.restore();
 
   // 11. Off-Screen Quest / Boss Directional Beacon
@@ -2345,8 +2352,8 @@ function loop(ts) {
     } else if (game.screen === "title") {
       // Gentle living wilderness attract camera
       game.time += rawDt;
-      game.camX = WORLD_CENTER + Math.cos(game.time * 0.28) * 140;
-      game.camY = WORLD_CENTER + Math.sin(game.time * 0.22) * 90;
+      game.camX = WORLD_CENTER + Math.cos(game.time * 0.10) * 42;
+      game.camY = WORLD_CENTER + Math.sin(game.time * 0.08) * 28;
     }
     renderWorld();
   } catch (err) {
