@@ -205,10 +205,10 @@ let W = 0, H = 0, figW = 280, figH = 420;
 function measure() {
   W = screenEl.clientWidth; H = screenEl.clientHeight;
   if (W < 760) {
-    figW = Math.min(W * 0.50, H * 0.275);
+    figW = Math.min(W * 0.56, H * 0.30);
     figH = figW / RATIO;
   } else {
-    figH = Math.min(H * 0.485, (W * 0.25) / RATIO);
+    figH = Math.min(H * 0.54, (W * 0.28) / RATIO);
     figW = figH * RATIO;
   }
 }
@@ -218,7 +218,7 @@ window.addEventListener('resize', measure);
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 
 /* ---------- 生成 4 层 2.5D 景深人物舞台（L1 远景 / L2 中景 / L3 卡通主体 / L4 前景装饰） ---------- */
-const LAYER_VER = '?v=2';
+const LAYER_VER = '?v=3';
 const figs = STAGES.map((s, i) => {
   const el = document.createElement('div');
   el.className = 'fig fig-layered';
@@ -235,14 +235,9 @@ const figs = STAGES.map((s, i) => {
   const scene = document.createElement('div');
   scene.className = 'fig-scene';
 
-  const backdrop = document.createElement('div');
-  backdrop.className = 'fig-backdrop';
-  const l1 = document.createElement('img');
-  l1.className = 'layer layer-1';
-  l1.src = `assets/stages/${s.id}-l1.webp${LAYER_VER}`;
-  l1.alt = '';
-  l1.draggable = false;
-  backdrop.appendChild(l1);
+  const aura = document.createElement('div');
+  aura.className = 'fig-aura';
+  aura.style.setProperty('--item-accent', s.color);
 
   const l2 = document.createElement('img');
   l2.className = 'layer layer-2';
@@ -272,7 +267,7 @@ const figs = STAGES.map((s, i) => {
   l4.alt = '';
   l4.draggable = false;
 
-  scene.appendChild(backdrop);
+  scene.appendChild(aura);
   scene.appendChild(l2);
   scene.appendChild(l3);
   scene.appendChild(l4);
@@ -299,7 +294,7 @@ const figs = STAGES.map((s, i) => {
   });
   stage.appendChild(el);
   return {
-    el, bob, scene, img: scene, l1, l2, l3, l4, shadow, spots, label: null, dots: [],
+    el, bob, scene, img: scene, aura, l2, l3, l4, shadow, spots, label: null, dots: [],
     cur: { x: 0, y: 0, s: .5, o: 0, b: 5, rx: 0, ry: 0 }, away: null,
     rect: { l: 0, r: 0, t: 0, b: 0, z: 0 }, activeDot: -1, delay: 0, hoverLift: false
   };
@@ -392,7 +387,7 @@ function updateUI(idx) {
     c.type = 'button'; c.className = 'chip';
     c.style.animationDelay = (j * 70) + 'ms';
     const crop = CHIP_CROPS[j] || '50% 40%';
-    c.innerHTML = `<span class="thumb"><img src="assets/stages/${s.id}-alpha.webp?v=2" alt="" style="object-position:${crop};transform-origin:${crop}"></span>` +
+    c.innerHTML = `<span class="thumb"><img src="assets/stages/${s.id}-alpha.webp?v=3" alt="" style="object-position:${crop};transform-origin:${crop}"></span>` +
       `<span><span class="cname">${tag}</span><span class="cyears">KEYWORD ${pad(j + 1)}</span></span>`;
     c.addEventListener('click', () => openDetail(idx, j));
     chipsEl.appendChild(c);
@@ -786,7 +781,7 @@ function desired(i) {
     const Rx = W < 760 ? W * 0.37 : Math.min(W * 0.345, 480);
     const Ry = Math.min(H * 0.088, Rx * 0.24);
     const cx = W / 2;
-    const cy = H * (W < 760 ? 0.655 : 0.675);
+    const cy = H * (W < 760 ? 0.67 : 0.695);
     return {
       x: cx + Rx * Math.sin(a),
       y: cy + Ry * Math.cos(a),
@@ -813,8 +808,8 @@ function desired(i) {
       const ds = (H * 0.40) / figH;
       return { x: W * 0.5, y: H * 0.47, s: ds, o: 1, b: 0, d: 1, orbitY: 0 };
     }
-    const ds = (H * 0.64) / figH;
-    return { x: W * 0.37, y: H * 0.85, s: ds, o: 1, b: 0, d: 1, orbitY: 0 };
+    const ds = (H * 0.72) / figH;
+    return { x: W * 0.36, y: H * 0.90, s: ds, o: 1, b: 0, d: 1, orbitY: 0 };
   }
   const aw = figs[i].away || figs[i].cur;
   const heroX = W < 760 ? W * 0.5 : W * 0.35;
@@ -894,9 +889,13 @@ function frame(now) {
     f.scene.style.filter = cur.b > 0.15 ? `blur(${cur.b.toFixed(2)}px)` : '';
 
     /* L4 前景装饰独立轻漂浮，增强前后景空间纵深 */
+    if (!reduced && f.l2) {
+      const mgFloat = Math.sin(t * 1.15 + i * 1.4) * 2.4;
+      f.l2.style.transform = `translate3d(0, ${mgFloat.toFixed(2)}px, -26px) scale(1.028)`;
+    }
     if (!reduced && f.l4) {
-      const fgFloat = Math.sin(t * 1.55 + i * 2.1) * 3.5;
-      f.l4.style.transform = `translate3d(0, ${fgFloat.toFixed(2)}px, 68px) scale(0.930)`;
+      const fgFloat = Math.sin(t * 1.6 + i * 2.1) * 4.0;
+      f.l4.style.transform = `translate3d(0, ${fgFloat.toFixed(2)}px, 66px) scale(0.932)`;
     }
 
     const shS = 1 - bobN * 0.06;
