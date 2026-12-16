@@ -189,19 +189,43 @@ function setAccent(i) {
 setAccent(0);
 
 /* ---------- 舞台地面刻度环：12 格刻度，随 theta 同步旋转 ---------- */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const ringTickLines = Array.from({ length: 12 }, () => {
+  const ln = document.createElementNS(SVG_NS, 'line');
+  ln.setAttribute('stroke', 'currentColor');
+  ln.setAttribute('stroke-width', '1.4');
+  ln.setAttribute('opacity', '0.7');
+  ringTicksEl.appendChild(ln);
+  return ln;
+});
+let lastTickTheta = NaN;
 function renderRingTicks(angle) {
-  let s = '';
+  if (!Number.isNaN(lastTickTheta) && Math.abs(angle - lastTickTheta) < 0.0006) return;
+  lastTickTheta = angle;
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2 - angle;
-    const x1 = 300 + 284 * Math.cos(a), y1 = 90 + 74 * Math.sin(a);
-    const x2 = 300 + 266 * Math.cos(a), y2 = 90 + 69 * Math.sin(a);
-    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="currentColor" stroke-width="1.4" opacity="0.7"/>`;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const ln = ringTickLines[k];
+    ln.setAttribute('x1', (300 + 284 * ca).toFixed(1));
+    ln.setAttribute('y1', (90 + 74 * sa).toFixed(1));
+    ln.setAttribute('x2', (300 + 266 * ca).toFixed(1));
+    ln.setAttribute('y2', (90 + 69 * sa).toFixed(1));
   }
-  ringTicksEl.innerHTML = s;
 }
 renderRingTicks(0);
 
-let W = 0, H = 0, figW = 280, figH = 420;
+let W = 0, H = 0, figW = 280, figH = 420, figs = null;
+let screenRect = screenEl.getBoundingClientRect();
+let rectDirty = false;
+function syncScreenRect() {
+  screenRect = screenEl.getBoundingClientRect();
+  rectDirty = false;
+}
+function applyFigWidths() {
+  if (!figs) return;
+  const wStr = figW.toFixed(2) + 'px';
+  for (let i = 0; i < figs.length; i++) figs[i].el.style.width = wStr;
+}
 function measure() {
   W = screenEl.clientWidth; H = screenEl.clientHeight;
   if (W < 760) {
@@ -211,15 +235,18 @@ function measure() {
     figH = Math.min(H * 0.54, (W * 0.28) / RATIO);
     figW = figH * RATIO;
   }
+  syncScreenRect();
+  applyFigWidths();
 }
 measure();
-window.addEventListener('resize', measure);
+window.addEventListener('resize', measure, { passive: true });
+window.addEventListener('scroll', () => { rectDirty = true; }, { passive: true });
 
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 
 /* ---------- 生成 4 层 2.5D 景深人物舞台（L1 远景 / L2 中景 / L3 卡通主体 / L4 前景装饰） ---------- */
 const LAYER_VER = '?v=3';
-const figs = STAGES.map((s, i) => {
+figs = STAGES.map((s, i) => {
   const el = document.createElement('div');
   el.className = 'fig fig-layered';
   el.setAttribute('role', 'button');
@@ -292,10 +319,15 @@ const figs = STAGES.map((s, i) => {
     if (mode === 'grid') openDetail(i);
     else if (mode === 'ring') { if (i === frontIndex()) openDetail(i); else rotateTo(i); }
   });
+  el.style.width = figW.toFixed(2) + 'px';
+  [l2, l3, l4].forEach((im) => {
+    im.decoding = 'async';
+    if (im.decode) im.decode().catch(() => {});
+  });
   stage.appendChild(el);
   return {
     el, bob, scene, img: scene, aura, l2, l3, l4, shadow, spots, label: null, dots: [],
-    cur: { x: 0, y: 0, s: .5, o: 0, b: 5, rx: 0, ry: 0 }, away: null,
+    cur: { x: 0, y: 0, s: .5, o: 0, b: 0, rx: 0, ry: 0 }, away: null,
     rect: { l: 0, r: 0, t: 0, b: 0, z: 0 }, activeDot: -1, delay: 0, hoverLift: false
   };
 });
@@ -657,7 +689,7 @@ function closeMaster() {
 let pDown = null;
 stage.addEventListener('pointerdown', (e) => {
   if (mode === 'detail') return;
-  dragging = true; inertia = false; spinVel = 0; dragVel = 0;
+  dragging = true; inertia = false; spinVel = 0; dragVel = 0; document.body.classList.add('is-dragging');
   if (mode === 'ring') {
     cursorEl.classList.add('drag');
     cursorEl.textContent = 'DRAG';
@@ -681,6 +713,7 @@ stage.addEventListener('pointermove', (e) => {
 function endPointer(e) {
   if (!dragging) return;
   dragging = false;
+  document.body.classList.remove('is-dragging');
   cursorEl.classList.remove('drag');
   const wasClick = pDown && pDown.moved < 6 && (performance.now() - pDown.t) < 600;
   if (wasClick && e) {
@@ -713,8 +746,8 @@ stage.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 function hitTest(px, py) {
-  const r = screenEl.getBoundingClientRect();
-  const x = px - r.left, y = py - r.top;
+  if (rectDirty) syncScreenRect();
+  const x = px - screenRect.left, y = py - screenRect.top;
   let best = -1, bz = -1;
   figs.forEach((f, i) => {
     const shrink = mode === 'ring' ? 0.72 : 1;
@@ -734,36 +767,45 @@ function setCursorText(txt, cls) {
   cursorEl.classList.toggle('view', cls === 'view');
   cursorEl.classList.toggle('turn', cls === 'turn');
 }
+let ptrDirty = false, ptrOverUI = false, ptrOnStage = false;
+window.addEventListener('pointerover', (e) => {
+  const t = e.target;
+  ptrOverUI = !!(t && t.closest && t.closest('button, .receipt-wrap, .topbar, a, .dot, .master-backdrop'));
+  ptrOnStage = !!(t === stage || (t && t.closest && t.closest('#stage')));
+}, { passive: true });
 window.addEventListener('pointermove', (e) => {
   curTX = e.clientX; curTY = e.clientY;
-  const sr = screenEl.getBoundingClientRect();
-  if (sr.width > 0 && sr.height > 0 && e.clientY >= sr.top && e.clientY <= sr.bottom) {
-    ptrTNX = Math.max(-1, Math.min(1, ((e.clientX - sr.left) / sr.width - 0.5) * 2));
-    ptrTNY = Math.max(-1, Math.min(1, ((e.clientY - sr.top) / sr.height - 0.5) * 2));
+  ptrDirty = true;
+}, { passive: true });
+function processPointerInFrame() {
+  if (!ptrDirty) return;
+  ptrDirty = false;
+  if (rectDirty) syncScreenRect();
+  if (screenRect.width > 0 && screenRect.height > 0 && curTY >= screenRect.top && curTY <= screenRect.bottom) {
+    ptrTNX = Math.max(-1, Math.min(1, ((curTX - screenRect.left) / screenRect.width - 0.5) * 2));
+    ptrTNY = Math.max(-1, Math.min(1, ((curTY - screenRect.top) / screenRect.height - 0.5) * 2));
   } else {
     ptrTNX = 0; ptrTNY = 0;
   }
-  const overUI = e.target.closest && e.target.closest('button, .receipt-wrap, .topbar, a, .dot, .master-backdrop');
-  const onStage = e.target === stage || (e.target.closest && e.target.closest('#stage'));
-  if (mode === 'grid' && onStage && !overUI) {
-    const hit = hitTest(e.clientX, e.clientY);
-    figs.forEach((f, i) => { f.hoverLift = (i === hit); });
+  if (mode === 'grid' && ptrOnStage && !ptrOverUI) {
+    const hit = hitTest(curTX, curTY);
+    for (let i = 0; i < N; i++) figs[i].hoverLift = (i === hit);
     stage.style.cursor = hit >= 0 ? 'pointer' : '';
     cursorEl.classList.remove('show');
-  } else if (mode === 'ring' && onStage && !overUI && !dragging) {
-    const hit = hitTest(e.clientX, e.clientY);
+  } else if (mode === 'ring' && ptrOnStage && !ptrOverUI && !dragging) {
+    const hit = hitTest(curTX, curTY);
     if (hit === frontIndex()) setCursorText('VIEW', 'view');
     else if (hit >= 0) setCursorText('TURN', 'turn');
     else setCursorText('DRAG', '');
     cursorEl.classList.add('show');
-    figs.forEach((f) => { f.hoverLift = false; });
+    for (let i = 0; i < N; i++) figs[i].hoverLift = false;
     stage.style.cursor = '';
   } else {
     cursorEl.classList.remove('show');
-    figs.forEach((f) => { f.hoverLift = false; });
+    for (let i = 0; i < N; i++) figs[i].hoverLift = false;
     if (mode === 'grid') stage.style.cursor = '';
   }
-});
+}
 
 /* ---------- 键盘 ---------- */
 window.addEventListener('keydown', (e) => {
@@ -785,9 +827,9 @@ function desired(i) {
     return {
       x: cx + Rx * Math.sin(a),
       y: cy + Ry * Math.cos(a),
-      s: .56 + .52 * d,
-      o: .58 + .42 * d,
-      b: (1 - d) * 4.5,
+      s: .54 + .54 * d,
+      o: .40 + .60 * d,
+      b: 0,
       d,
       orbitY: -Math.sin(a) * 18
     };
@@ -817,9 +859,32 @@ function desired(i) {
 }
 
 /* dt：帧间隔归一化（以 60Hz 为 1），120Hz 屏上阻尼与回弹手感与 60Hz 一致 */
-let lastTime = 0;
+let lastTime = 0, rafId = 0, stageVisible = true;
+function ensureRAF() {
+  if (!rafId && stageVisible && !document.hidden) {
+    lastTime = 0;
+    rafId = requestAnimationFrame(frame);
+  }
+}
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver((entries) => {
+    stageVisible = entries[0] ? entries[0].isIntersecting : true;
+    if (stageVisible) ensureRAF();
+    else if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }, { threshold: 0.01 });
+  io.observe(screenEl);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  } else {
+    ensureRAF();
+  }
+});
 function frame(now) {
-  requestAnimationFrame(frame);
+  if (!stageVisible || document.hidden) { rafId = 0; return; }
+  rafId = requestAnimationFrame(frame);
+  processPointerInFrame();
   const dt = lastTime ? Math.min((now - lastTime) / 16.67, 3) : 1;
   lastTime = now;
   const damp = (base) => 1 - Math.pow(1 - base, dt);
@@ -879,14 +944,12 @@ function frame(now) {
     cur.rx += (targetRX - cur.rx) * damp(0.12);
     cur.ry += (targetRY - cur.ry) * damp(0.12);
 
-    f.el.style.width = figW + 'px';
     f.el.style.transform = `translate3d(${cur.x.toFixed(2)}px, ${cur.y.toFixed(2)}px, 0) scale(${cur.s.toFixed(4)}) translate(-50%, -100%)`;
     f.el.style.opacity = cur.o.toFixed(3);
     f.el.style.zIndex = mode === 'detail' ? (i === detailIdx ? 300 : 40) :
                         mode === 'grid' ? 20 + i : Math.round((des.d || 0) * 100);
     f.bob.style.transform = `translateY(${bob.toFixed(2)}px)`;
     f.scene.style.transform = `rotateX(${cur.rx.toFixed(2)}deg) rotateY(${cur.ry.toFixed(2)}deg)`;
-    f.scene.style.filter = cur.b > 0.15 ? `blur(${cur.b.toFixed(2)}px)` : '';
 
     /* L4 前景装饰独立轻漂浮，增强前后景空间纵深 */
     if (!reduced && f.l2) {
@@ -911,4 +974,4 @@ function frame(now) {
   curScale += (ts - curScale) * damp(0.3);
   cursorEl.style.transform = `translate3d(${curX}px, ${curY}px, 0) translate(-50%, -50%) scale(${curScale})`;
 }
-requestAnimationFrame(frame);
+ensureRAF();
