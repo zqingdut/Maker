@@ -245,7 +245,7 @@ window.addEventListener('scroll', () => { rectDirty = true; }, { passive: true }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 
 /* ---------- 生成 4 层 2.5D 景深人物舞台（L1 远景 / L2 中景 / L3 卡通主体 / L4 前景装饰） ---------- */
-const LAYER_VER = '?v=3';
+const LAYER_VER = '?v=4';
 figs = STAGES.map((s, i) => {
   const el = document.createElement('div');
   el.className = 'fig fig-layered';
@@ -419,7 +419,7 @@ function updateUI(idx) {
     c.type = 'button'; c.className = 'chip';
     c.style.animationDelay = (j * 70) + 'ms';
     const crop = CHIP_CROPS[j] || '50% 40%';
-    c.innerHTML = `<span class="thumb"><img src="assets/stages/${s.id}-alpha.webp?v=3" alt="" style="object-position:${crop};transform-origin:${crop}"></span>` +
+    c.innerHTML = `<span class="thumb"><img src="assets/stages/${s.id}-alpha.webp?v=4" alt="" style="object-position:${crop};transform-origin:${crop}"></span>` +
       `<span><span class="cname">${tag}</span><span class="cyears">KEYWORD ${pad(j + 1)}</span></span>`;
     c.addEventListener('click', () => openDetail(idx, j));
     chipsEl.appendChild(c);
