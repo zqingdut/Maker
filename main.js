@@ -109,7 +109,7 @@ const STAGES = [
 /* 热点位置（占人物框的百分比）：每阶段取前 4 个关键词 */
 const DOTS = [[50, 30], [40, 48], [58, 66], [50, 86]];
 const CHIP_CROPS = ['50% 16%', '50% 48%', '50% 84%'];
-const RATIO = 0.3228; /* 抠图宽高比 w/h，全站统一 */
+const RATIO = 2 / 3; /* 4 层景深立体舞台宽高比 2:3 */
 
 /* ---------- SVG 剪影（抠图与原图都加载失败时的最后保底） ---------- */
 function propSVG(s) {
@@ -153,8 +153,8 @@ function figureSVG(s) {
 
 const N = STAGES.length, STEP = Math.PI * 2 / N, TAU = Math.PI * 2;
 const GRID_SLOTS = [
-  { x: 17, y: 40 }, { x: 50, y: 37 }, { x: 83, y: 40 },
-  { x: 17, y: 84 }, { x: 50, y: 82 }, { x: 83, y: 84 },
+  { x: 20, y: 46 }, { x: 50, y: 44 }, { x: 80, y: 46 },
+  { x: 20, y: 88 }, { x: 50, y: 86 }, { x: 80, y: 88 },
 ];
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -189,62 +189,108 @@ function setAccent(i) {
 setAccent(0);
 
 /* ---------- 舞台地面刻度环：12 格刻度，随 theta 同步旋转 ---------- */
-(function buildRingTicks() {
+function renderRingTicks(angle) {
   let s = '';
   for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
+    const a = (k / 12) * Math.PI * 2 - angle;
     const x1 = 300 + 284 * Math.cos(a), y1 = 90 + 74 * Math.sin(a);
-    const x2 = 300 + 266 * Math.cos(a), y2 = 90 + 62 * Math.sin(a);
+    const x2 = 300 + 266 * Math.cos(a), y2 = 90 + 69 * Math.sin(a);
     s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="currentColor" stroke-width="1.4" opacity="0.7"/>`;
   }
   ringTicksEl.innerHTML = s;
-})();
+}
+renderRingTicks(0);
 
-let W = 0, H = 0, figW = 160, figH = 500;
+let W = 0, H = 0, figW = 280, figH = 420;
 function measure() {
   W = screenEl.clientWidth; H = screenEl.clientHeight;
-  figW = W < 760 ? Math.min(H * 0.142, W * 0.40) : Math.min(H * 0.165, W * 0.30);
-  figH = figW / RATIO;
+  if (W < 760) {
+    figW = Math.min(W * 0.50, H * 0.275);
+    figH = figW / RATIO;
+  } else {
+    figH = Math.min(H * 0.485, (W * 0.25) / RATIO);
+    figW = figH * RATIO;
+  }
 }
 measure();
 window.addEventListener('resize', measure);
 
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 
-/* ---------- 生成人物（抠图优先；失败退 JPG 卡片；再失败退剪影并红框显形） ---------- */
+/* ---------- 生成 4 层 2.5D 景深人物舞台（L1 远景 / L2 中景 / L3 卡通主体 / L4 前景装饰） ---------- */
+const LAYER_VER = '?v=2';
 const figs = STAGES.map((s, i) => {
   const el = document.createElement('div');
-  el.className = 'fig';
+  el.className = 'fig fig-layered';
   el.setAttribute('role', 'button');
   el.setAttribute('tabindex', '0');
   el.setAttribute('aria-label', `${s.num} ${s.en} ${s.zh}，${s.years}，点击查看档案`);
+
   const shadow = document.createElement('div');
   shadow.className = 'fig-shadow';
+
   const bob = document.createElement('div');
   bob.className = 'fig-bob';
-  const img = document.createElement('img');
-  img.src = `assets/stages/${s.id}-alpha.webp`;
-  img.alt = `${s.en} ${s.zh} 阶段照片`;
-  img.draggable = false;
-  img.addEventListener('error', () => {
-    if (!img.dataset.fbk) {
-      img.dataset.fbk = '1';
-      el.classList.add('card');
-      img.src = `assets/stages/${s.id}.jpg?v=3`;
+
+  const scene = document.createElement('div');
+  scene.className = 'fig-scene';
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'fig-backdrop';
+  const l1 = document.createElement('img');
+  l1.className = 'layer layer-1';
+  l1.src = `assets/stages/${s.id}-l1.webp${LAYER_VER}`;
+  l1.alt = '';
+  l1.draggable = false;
+  backdrop.appendChild(l1);
+
+  const l2 = document.createElement('img');
+  l2.className = 'layer layer-2';
+  l2.src = `assets/stages/${s.id}-l2.webp${LAYER_VER}`;
+  l2.alt = '';
+  l2.draggable = false;
+
+  const l3 = document.createElement('img');
+  l3.className = 'layer layer-3';
+  l3.src = `assets/stages/${s.id}-l3.webp${LAYER_VER}`;
+  l3.alt = `${s.en} ${s.zh} 卡通立体形象`;
+  l3.draggable = false;
+  l3.addEventListener('error', () => {
+    if (!l3.dataset.fbk) {
+      l3.dataset.fbk = '1';
+      l3.src = `assets/stages/${s.id}-alpha.webp${LAYER_VER}`;
     } else {
       bob.classList.add('photo-failed');
-      img.remove();
-      bob.insertAdjacentHTML('beforeend', figureSVG(s));
+      l3.remove();
+      scene.insertAdjacentHTML('beforeend', figureSVG(s));
     }
   });
-  bob.appendChild(img);
+
+  const l4 = document.createElement('img');
+  l4.className = 'layer layer-4';
+  l4.src = `assets/stages/${s.id}-l4.webp${LAYER_VER}`;
+  l4.alt = '';
+  l4.draggable = false;
+
+  scene.appendChild(backdrop);
+  scene.appendChild(l2);
+  scene.appendChild(l3);
+  scene.appendChild(l4);
+  bob.appendChild(scene);
+
   const cap = document.createElement('div');
   cap.className = 'fig-cap';
   cap.style.setProperty('--capd', (i * 45) + 'ms');
   cap.innerHTML = `<b>${s.num}</b>${s.en}`;
+
   const spots = document.createElement('div');
   spots.className = 'spots';
-  el.appendChild(shadow); el.appendChild(bob); el.appendChild(cap); el.appendChild(spots);
+
+  el.appendChild(shadow);
+  el.appendChild(bob);
+  el.appendChild(cap);
+  el.appendChild(spots);
+
   el.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
@@ -252,9 +298,11 @@ const figs = STAGES.map((s, i) => {
     else if (mode === 'ring') { if (i === frontIndex()) openDetail(i); else rotateTo(i); }
   });
   stage.appendChild(el);
-  return { el, bob, img, shadow, spots, label: null, dots: [],
-           cur: { x: 0, y: 0, s: .5, o: 0, b: 5 }, away: null,
-           rect: { l: 0, r: 0, t: 0, b: 0, z: 0 }, activeDot: -1, delay: 0, hoverLift: false };
+  return {
+    el, bob, scene, img: scene, l1, l2, l3, l4, shadow, spots, label: null, dots: [],
+    cur: { x: 0, y: 0, s: .5, o: 0, b: 5, rx: 0, ry: 0 }, away: null,
+    rect: { l: 0, r: 0, t: 0, b: 0, z: 0 }, activeDot: -1, delay: 0, hoverLift: false
+  };
 });
 
 /* ---------- 状态 ---------- */
@@ -344,7 +392,7 @@ function updateUI(idx) {
     c.type = 'button'; c.className = 'chip';
     c.style.animationDelay = (j * 70) + 'ms';
     const crop = CHIP_CROPS[j] || '50% 40%';
-    c.innerHTML = `<span class="thumb"><img src="assets/stages/${s.id}-alpha.webp" alt="" style="object-position:${crop};transform-origin:${crop}"></span>` +
+    c.innerHTML = `<span class="thumb"><img src="assets/stages/${s.id}-alpha.webp?v=2" alt="" style="object-position:${crop};transform-origin:${crop}"></span>` +
       `<span><span class="cname">${tag}</span><span class="cyears">KEYWORD ${pad(j + 1)}</span></span>`;
     c.addEventListener('click', () => openDetail(idx, j));
     chipsEl.appendChild(c);
@@ -685,6 +733,7 @@ function hitTest(px, py) {
 
 /* ---------- 语义化自定义光标：VIEW / TURN / DRAG ---------- */
 let curX = -100, curY = -100, curTX = -100, curTY = -100, curScale = 1;
+let ptrNX = 0, ptrNY = 0, ptrTNX = 0, ptrTNY = 0;
 function setCursorText(txt, cls) {
   if (cursorEl.textContent !== txt) cursorEl.textContent = txt;
   cursorEl.classList.toggle('view', cls === 'view');
@@ -692,6 +741,13 @@ function setCursorText(txt, cls) {
 }
 window.addEventListener('pointermove', (e) => {
   curTX = e.clientX; curTY = e.clientY;
+  const sr = screenEl.getBoundingClientRect();
+  if (sr.width > 0 && sr.height > 0 && e.clientY >= sr.top && e.clientY <= sr.bottom) {
+    ptrTNX = Math.max(-1, Math.min(1, ((e.clientX - sr.left) / sr.width - 0.5) * 2));
+    ptrTNY = Math.max(-1, Math.min(1, ((e.clientY - sr.top) / sr.height - 0.5) * 2));
+  } else {
+    ptrTNX = 0; ptrTNY = 0;
+  }
   const overUI = e.target.closest && e.target.closest('button, .receipt-wrap, .topbar, a, .dot, .master-backdrop');
   const onStage = e.target === stage || (e.target.closest && e.target.closest('#stage'));
   if (mode === 'grid' && onStage && !overUI) {
@@ -727,29 +783,42 @@ window.addEventListener('keydown', (e) => {
 function desired(i) {
   if (mode === 'ring') {
     const a = i * STEP + theta, d = (Math.cos(a) + 1) / 2;
-    const Rx = W < 760 ? W * 0.40 : W * 0.365, Ry = Rx * 0.28;
-    const cx = W / 2, cy = H * (W < 760 ? 0.50 : 0.48);
-    return { x: cx + Rx * Math.sin(a), y: cy + Ry * Math.cos(a),
-             s: .46 + .72 * d, o: .62 + .38 * d, b: (1 - d) * 7, d };
+    const Rx = W < 760 ? W * 0.37 : Math.min(W * 0.345, 480);
+    const Ry = Math.min(H * 0.088, Rx * 0.24);
+    const cx = W / 2;
+    const cy = H * (W < 760 ? 0.655 : 0.675);
+    return {
+      x: cx + Rx * Math.sin(a),
+      y: cy + Ry * Math.cos(a),
+      s: .56 + .52 * d,
+      o: .58 + .42 * d,
+      b: (1 - d) * 4.5,
+      d,
+      orbitY: -Math.sin(a) * 18
+    };
   }
   if (mode === 'grid') {
-    const slot = GRID_SLOTS[i], gs = (H * 0.30) / figH;
+    const slot = GRID_SLOTS[i], gs = (H * 0.31) / figH;
     const lift = figs[i].hoverLift ? 1.05 : 1;
-    return { x: slot.x / 100 * W, y: slot.y / 100 * H - (figs[i].hoverLift ? 8 : 0),
-             s: gs * lift, o: 1, b: 0, d: .6 };
+    return {
+      x: slot.x / 100 * W,
+      y: slot.y / 100 * H - (figs[i].hoverLift ? 8 : 0),
+      s: gs * lift, o: 1, b: 0, d: .75,
+      orbitY: 0
+    };
   }
   /* detail：移动端人物上移微缩，上半屏热点 + 下半屏小票抽屉 */
   if (i === detailIdx) {
     if (W < 760) {
-      const ds = (H * 0.44) / figH;
-      return { x: W * 0.5, y: H * 0.48, s: ds, o: 1, b: 0, d: 1 };
+      const ds = (H * 0.40) / figH;
+      return { x: W * 0.5, y: H * 0.47, s: ds, o: 1, b: 0, d: 1, orbitY: 0 };
     }
-    const ds = (H * 0.80) / figH;
-    return { x: W * 0.36, y: H * 0.965, s: ds, o: 1, b: 0, d: 1 };
+    const ds = (H * 0.64) / figH;
+    return { x: W * 0.37, y: H * 0.85, s: ds, o: 1, b: 0, d: 1, orbitY: 0 };
   }
   const aw = figs[i].away || figs[i].cur;
-  const heroX = W < 760 ? W * 0.5 : W * 0.36;
-  return { x: aw.x + (heroX - aw.x) * 0.05, y: aw.y + 16, s: aw.s * 0.7, o: 0, b: 6, d: 0 };
+  const heroX = W < 760 ? W * 0.5 : W * 0.35;
+  return { x: aw.x + (heroX - aw.x) * 0.05, y: aw.y + 16, s: aw.s * 0.7, o: 0, b: 6, d: 0, orbitY: 0 };
 }
 
 /* dt：帧间隔归一化（以 60Hz 为 1），120Hz 屏上阻尼与回弹手感与 60Hz 一致 */
@@ -759,6 +828,9 @@ function frame(now) {
   const dt = lastTime ? Math.min((now - lastTime) / 16.67, 3) : 1;
   lastTime = now;
   const damp = (base) => 1 - Math.pow(1 - base, dt);
+  ptrNX += (ptrTNX - ptrNX) * damp(0.09);
+  ptrNY += (ptrTNY - ptrNY) * damp(0.09);
+
   if (mode === 'ring') {
     if (!dragging && inertia) {
       targetTheta += spinVel * dt;
@@ -774,9 +846,11 @@ function frame(now) {
     theta += (targetTheta - theta) * damp(dragging ? 0.45 : 0.085);
     const fi = frontIndex();
     if (fi !== current && Math.abs(targetTheta - theta) < 0.3) updateUI(fi);
-    ringTicksEl.setAttribute('transform', `rotate(${(-theta * 180 / Math.PI).toFixed(2)} 300 90)`);
+    renderRingTicks(theta);
   }
+
   const t = now / 1000;
+  const fiNow = frontIndex();
   for (let i = 0; i < N; i++) {
     const f = figs[i], des = desired(i), cur = f.cur;
     if (f.delay > 0) { f.delay -= dt; }
@@ -788,19 +862,46 @@ function frame(now) {
     }
     let bob = 0, bobN = 0;
     if (mode === 'ring' && !reduced) {
-      bobN = Math.sin(t * 2.4 + i * 1.7);
-      bob = bobN * 5 * (.35 + .65 * (des.d || 0));
+      bobN = Math.sin(t * 2.1 + i * 1.7);
+      bob = bobN * 4.2 * (.35 + .65 * (des.d || 0));
     }
+
+    /* 3D 景深倾角：轨道切线角 + 鼠标平滑视差倾角（正面/详情态更明显） */
+    let targetRX = 0, targetRY = des.orbitY || 0;
+    if (!reduced) {
+      if (mode === 'ring') {
+        const focusWeight = i === fiNow ? 1 : 0.25 * (des.d || 0);
+        targetRY += ptrNX * 11 * focusWeight;
+        targetRX += -ptrNY * 6.5 * focusWeight;
+      } else if (mode === 'detail' && i === detailIdx) {
+        targetRY = ptrNX * 9.5;
+        targetRX = -ptrNY * 6.0;
+      } else if (mode === 'grid' && f.hoverLift) {
+        targetRY = ptrNX * 8;
+        targetRX = -ptrNY * 5;
+      }
+    }
+    cur.rx += (targetRX - cur.rx) * damp(0.12);
+    cur.ry += (targetRY - cur.ry) * damp(0.12);
+
     f.el.style.width = figW + 'px';
-    f.el.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0) scale(${cur.s}) translate(-50%, -100%)`;
+    f.el.style.transform = `translate3d(${cur.x.toFixed(2)}px, ${cur.y.toFixed(2)}px, 0) scale(${cur.s.toFixed(4)}) translate(-50%, -100%)`;
     f.el.style.opacity = cur.o.toFixed(3);
     f.el.style.zIndex = mode === 'detail' ? (i === detailIdx ? 300 : 40) :
                         mode === 'grid' ? 20 + i : Math.round((des.d || 0) * 100);
-    f.bob.style.transform = `translateY(${bob}px)`;
-    f.img.style.filter = cur.b > 0.15 ? `blur(${cur.b.toFixed(2)}px)` : '';
-    const shS = 1 - bobN * 0.07;
-    f.shadow.style.transform = `translateX(-50%) scale(${shS}, ${0.9 - bobN * 0.05})`;
-    f.shadow.style.opacity = mode === 'ring' ? (.35 + .65 * (des.d || 0)) : .8;
+    f.bob.style.transform = `translateY(${bob.toFixed(2)}px)`;
+    f.scene.style.transform = `rotateX(${cur.rx.toFixed(2)}deg) rotateY(${cur.ry.toFixed(2)}deg)`;
+    f.scene.style.filter = cur.b > 0.15 ? `blur(${cur.b.toFixed(2)}px)` : '';
+
+    /* L4 前景装饰独立轻漂浮，增强前后景空间纵深 */
+    if (!reduced && f.l4) {
+      const fgFloat = Math.sin(t * 1.55 + i * 2.1) * 3.5;
+      f.l4.style.transform = `translate3d(0, ${fgFloat.toFixed(2)}px, 68px) scale(0.930)`;
+    }
+
+    const shS = 1 - bobN * 0.06;
+    f.shadow.style.transform = `translateX(-50%) scale(${shS.toFixed(3)}, ${(0.9 - bobN * 0.04).toFixed(3)})`;
+    f.shadow.style.opacity = mode === 'ring' ? (.35 + .65 * (des.d || 0)).toFixed(3) : '.8';
     const wpx = figW * cur.s, hpx = figH * cur.s;
     f.rect = { l: cur.x - wpx / 2, r: cur.x + wpx / 2, t: cur.y - hpx, b: cur.y, z: Number(f.el.style.zIndex) || 0 };
   }
