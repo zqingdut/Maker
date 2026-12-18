@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#080A0E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>9:16 2.5D 全息视差卡片预览与录制器</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -12,10 +15,41 @@
 
   <style>
     :root {
-      --gold: #e9cf72;
-      --gold-glow: rgba(233, 207, 114, 0.35);
-      --panel-bg: rgba(18, 20, 26, 0.84);
-      --panel-border: rgba(255, 255, 255, 0.1);
+      color-scheme: dark;
+      --bg-base: #080A0E;
+      --surface-base: #11141A;
+      --surface-elevated: #191D24;
+      --surface-overlay: #222732;
+      --gold: #E8C45B;
+      --gold-light: #F8DE8A;
+      --gold-deep: #9F7A30;
+      --gold-glow: rgba(232, 196, 91, 0.30);
+      --aqua: #46D6B0;
+      --danger: #F05252;
+      --text-primary: #F4F2ED;
+      --text-secondary: #BBC4CB;
+      --text-muted: #9BA5AC;
+      --panel-bg: rgba(17, 20, 26, 0.88);
+      --panel-solid: rgba(21, 25, 33, 0.96);
+      --panel-border: rgba(244, 242, 237, 0.10);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    @supports (color: oklch(50% 0.1 200)) {
+      :root {
+        --bg-base: oklch(14.5% 0.012 252);
+        --surface-base: oklch(18.5% 0.012 252);
+        --surface-elevated: oklch(22.5% 0.011 252);
+        --surface-overlay: oklch(27.0% 0.010 252);
+        --gold: oklch(82.5% 0.128 88);
+        --aqua: oklch(80.5% 0.132 168);
+        --text-primary: oklch(95.8% 0.008 85);
+        --text-secondary: oklch(81.5% 0.014 240);
+        --text-muted: oklch(71.5% 0.015 240);
+      }
     }
 
     * {
@@ -28,9 +62,10 @@
       padding: 0;
       width: 100%;
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      background-color: #0b0d12;
-      color: #f3f4f6;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
       user-select: none;
     }
@@ -272,6 +307,117 @@
     .rec-dot {
       animation: pulseDot 1s infinite ease-in-out;
     }
+
+    /* === Full-Screen Safe Area & Luxury Tech UI System === */
+    #top-hud {
+      top: calc(10px + var(--safe-top));
+      left: calc(12px + var(--safe-left));
+      right: calc(12px + var(--safe-right));
+    }
+
+    #mobile-batch-bar {
+      top: calc(60px + var(--safe-top));
+    }
+
+    #charge-hud {
+      top: calc(90px + var(--safe-top));
+    }
+
+    #bottom-controls {
+      bottom: calc(12px + var(--safe-bottom));
+      width: calc(100% - 24px - var(--safe-left) - var(--safe-right));
+      border-radius: 20px;
+      border-color: rgba(232, 196, 91, 0.16);
+    }
+
+    #layers-drawer {
+      top: calc(12px + var(--safe-top));
+      right: calc(12px + var(--safe-right));
+      bottom: calc(12px + var(--safe-bottom));
+      background: var(--panel-solid);
+      border-radius: 22px;
+    }
+
+    #vault-modal, #synth-modal, #export-modal {
+      padding-top: calc(16px + var(--safe-top));
+      padding-bottom: calc(16px + var(--safe-bottom));
+      padding-left: calc(14px + var(--safe-left));
+      padding-right: calc(14px + var(--safe-right));
+    }
+
+    #vault-modal > div, #synth-modal > div, #export-modal > div {
+      background: var(--panel-solid);
+      max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
+      border-radius: 22px;
+      border-color: rgba(232, 196, 91, 0.18);
+    }
+
+    /* APCA-calibrated muted text readability */
+    .text-gray-400, .text-gray-500 {
+      color: var(--text-muted) !important;
+    }
+    .text-gray-300 {
+      color: var(--text-secondary) !important;
+    }
+
+    /* Tactile touch targets & zero-overflow compact top bar on mobile */
+    @media (max-width: 640px) {
+      #top-hud {
+        gap: 6px !important;
+      }
+      #top-hud > div {
+        gap: 6px !important;
+      }
+      #top-hud .glass-btn, #top-hud .glass-panel {
+        min-height: 36px;
+      }
+      #top-brand-badge {
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+      }
+      #top-audio-pill {
+        padding-left: 7px !important;
+        padding-right: 6px !important;
+      }
+      #btn-open-vault, #btn-toggle-drawer {
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+      }
+      #btn-toggle-ui {
+        width: 36px !important;
+        height: 36px !important;
+        flex-shrink: 0;
+      }
+    }
+    @media (max-width: 400px) {
+      #top-brand-text {
+        display: none;
+      }
+      #bottom-controls {
+        padding: 12px 12px 13px !important;
+      }
+      #bottom-controls .glass-btn {
+        min-height: 36px;
+        padding-left: 10px;
+        padding-right: 10px;
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .glass-panel, .glass-btn {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: var(--surface-elevated) !important;
+      }
+    }
+
+    @media (prefers-contrast: more) {
+      :root {
+        --panel-border: rgba(244, 242, 237, 0.32);
+        --text-secondary: #F4F2ED;
+        --text-muted: #D4DCE3;
+      }
+    }
   </style>
 </head>
 <body>
@@ -279,14 +425,14 @@
   <div id="canvas-container"></div>
 
   <!-- Top HUD Bar (Excluded from exported video) -->
-  <header class="fixed top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
+  <header id="top-hud" class="fixed z-30 flex items-center justify-between gap-2 pointer-events-none">
     <!-- Left: Title Badge & Recording Indicator -->
     <div class="flex items-center gap-2 pointer-events-auto shrink-0">
-      <div class="glass-panel px-3 py-1.5 rounded-full flex items-center gap-2">
+      <div id="top-brand-badge" class="glass-panel px-3 py-1.5 rounded-full flex items-center gap-2">
         <span class="w-2 h-2 rounded-full bg-[#e9cf72] shadow-[0_0_8px_#e9cf72]"></span>
-        <span class="text-xs font-semibold tracking-wide text-white">9:16 视差卡</span>
+        <span id="top-brand-text" class="text-xs font-semibold tracking-wide text-white whitespace-nowrap">视差卡</span>
       </div>
-      <div class="glass-panel px-2.5 py-1 rounded-full flex items-center gap-1.5" data-tip="纯音乐环境氛围音效（轻柔低音量）" title="背景氛围音效">
+      <div id="top-audio-pill" class="glass-panel px-2.5 py-1 rounded-full flex items-center gap-1.5" data-tip="纯音乐环境氛围音效（轻柔低音量）" title="背景氛围音效">
         <svg id="icon-audio" class="w-3.5 h-3.5 text-[#e9cf72] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
         <select id="select-ambient-audio" class="bg-transparent text-[11px] font-medium text-gray-200 focus:outline-none cursor-pointer">
           <option value="off" selected class="bg-[#16181f]">音效关</option>
@@ -358,7 +504,7 @@
   </header>
 
   <!-- Hold-to-Charge Energy HUD (Only visible while charging) -->
-  <div id="charge-hud" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 hidden pointer-events-none glass-panel border-[#e9cf72]/50 px-4 py-2 rounded-full flex items-center gap-3 shadow-[0_0_24px_rgba(233,207,114,0.28)]">
+  <div id="charge-hud" class="fixed left-1/2 -translate-x-1/2 z-30 hidden pointer-events-none glass-panel border-[#e9cf72]/50 px-4 py-2 rounded-full flex items-center gap-3 shadow-[0_0_24px_rgba(233,207,114,0.28)]">
     <span class="w-2 h-2 rounded-full bg-[#e9cf72] animate-ping"></span>
     <span id="charge-label" class="text-xs font-semibold text-[#e9cf72] tracking-wide whitespace-nowrap">聚气中 0%</span>
     <div class="w-24 h-1.5 rounded-full bg-white/15 overflow-hidden">
@@ -367,13 +513,31 @@
   </div>
 
   <!-- Mobile Batch Bar (visible on small screens) -->
-  <div id="mobile-batch-bar" class="fixed top-14 left-1/2 -translate-x-1/2 z-20 md:hidden glass-panel rounded-full px-3 py-1 flex items-center gap-2">
+  <div id="mobile-batch-bar" class="fixed left-1/2 -translate-x-1/2 z-20 md:hidden glass-panel rounded-full px-3 py-1 flex items-center gap-2">
     <span id="mobile-batch-text" class="text-[11px] text-gray-300 font-medium whitespace-nowrap">卡片 1/4 · 第 1/1 批</span>
   </div>
 
   <!-- Bottom Floating Glassmorphism Control Dock -->
   <section id="bottom-controls"
-    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[calc(100%-1.5rem)] max-w-[680px] glass-panel rounded-2xl p-3.5 sm:p-4">
+    class="fixed left-1/2 -translate-x-1/2 z-20 max-w-[680px] glass-panel rounded-2xl p-3.5 sm:p-4">
+
+    <!-- Compact Parameter Header + Reset -->
+    <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-white/10">
+      <div class="flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#E8C45B]"></span>
+        <span class="text-[11px] font-semibold tracking-wider text-[#F4F2ED]">调整参数</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-reset-params" type="button" title="重置景深、流光与对比度至默认值"
+          class="text-[11px] font-medium text-[#E8C45B] hover:text-[#F8DE8A] px-2 py-0.5 rounded-full border border-[#E8C45B]/30 bg-[#E8C45B]/10 active:scale-95 transition">
+          重置参数
+        </button>
+        <button id="btn-collapse-dock" type="button" title="收起底部工具栏"
+          class="text-[11px] font-medium text-[#BBC4CB] hover:text-white px-2 py-0.5 rounded-full border border-white/15 bg-white/5 active:scale-95 transition">
+          收起
+        </button>
+      </div>
+    </div>
 
     <!-- 3 Sliders Grid -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-5 gap-y-2.5 mb-3.5">
@@ -507,7 +671,7 @@
 
   <!-- Right-Side Drawer: Batch Import, Settings & Layer Management -->
   <aside id="layers-drawer"
-    class="fixed top-3 right-3 bottom-3 z-40 w-[calc(100%-1.5rem)] max-w-[380px] glass-panel rounded-2xl flex flex-col overflow-hidden">
+    class="fixed z-40 w-[calc(100%-1.5rem)] max-w-[380px] glass-panel rounded-2xl flex flex-col overflow-hidden">
     <div class="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
       <div>
         <h2 class="text-sm font-semibold text-white">批量导入与图层管理</h2>
@@ -3210,6 +3374,27 @@
         showToast(`已替换图层：${f.name}`);
         e.target.value = '';
       };
+
+      const btnCollapseDock = document.getElementById('btn-collapse-dock');
+      if (btnCollapseDock) {
+        btnCollapseDock.onclick = () => {
+          const toggleUi = document.getElementById('btn-toggle-ui');
+          if (toggleUi) toggleUi.click();
+        };
+      }
+
+      const btnResetParams = document.getElementById('btn-reset-params');
+      if (btnResetParams) {
+        btnResetParams.onclick = () => {
+          const d = document.getElementById('slider-depth');
+          const g = document.getElementById('slider-glow');
+          const c = document.getElementById('slider-contrast');
+          if (d) { d.value = '1.50'; d.dispatchEvent(new Event('input')); }
+          if (g) { g.value = '0.22'; g.dispatchEvent(new Event('input')); }
+          if (c) { c.value = '1.00'; c.dispatchEvent(new Event('input')); }
+          showToast('已重置景深、流光与对比度参数');
+        };
+      }
 
       document.getElementById('btn-reset-demo').onclick = async () => {
         await loadBuiltInDemoDeck();

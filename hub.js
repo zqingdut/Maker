@@ -5,6 +5,20 @@
 (function () {
   const HUB_WORKS = [
     {
+      id: 'truescale-iphone-wallpaper-studio',
+      num: '00',
+      title: 'TRUESCALE IPHONE 壁纸挖孔工坊',
+      subtitle: '1:1 毫米级 iPhone 全系坐标与 Air 下移灵动岛校准 · 智能吸色发光壁纸与多机型样机批量导出',
+      meta: 'STANDALONE WEB TOOL // 10 MODELS + ZERO-CDN ZIP',
+      cat: 'tool',
+      catLabel: 'TOOLS',
+      featured: true,
+      url: 'https://bestpfp.com/sites/iphone-wallpaper-studio/',
+      date: '2026-12-18',
+      year: '2026-12-18',
+      svg: 'grid'
+    },
+    {
       id: 'wild-pixel-rush',
       num: '01',
       title: '荒野像素狂潮 · DEMO2GAME',
