@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TrueScale iPhone — 1:1 灵动岛挖孔发光壁纸与样机工坊</title>
+<meta name="description" content="1:1 精确还原 iPhone 全系尺寸、超椭圆圆角与灵动岛/刘海坐标，自动吸色生成孔洞边框发光壁纸，支持单机与多机型批量导出原生高清壁纸及带机壳展示图。" />
+<link rel="stylesheet" href="./styles.css?v=3" />
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">1:1</div>
+      <div>
+        <div class="brand-title">
+          TrueScale iPhone 壁纸挖孔工坊
+          <span class="brand-badge">iPhone Air 下移岛已校准</span>
+        </div>
+        <div class="brand-sub">毫米级硬件坐标 · 智能吸色孔洞发光 · 多机型原生壁纸与样机批量导出</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <div class="seg-group" role="tablist" aria-label="画布模式">
+        <button class="seg-btn active" data-stage="single" id="btnStageSingle">单机精调</button>
+        <button class="seg-btn" data-stage="compare" id="btnStageCompare">双机同比例</button>
+        <button class="seg-btn" data-stage="multi" id="btnStageMulti">多机型网格</button>
+      </div>
+
+      <div class="seg-group" role="tablist" aria-label="系统图层">
+        <button class="seg-btn active" data-view="lock" id="btnViewLock">锁屏</button>
+        <button class="seg-btn" data-view="home" id="btnViewHome">主屏</button>
+        <button class="seg-btn" data-view="clean" id="btnViewClean">纯净</button>
+      </div>
+
+      <div class="seg-group" role="tablist" aria-label="比例模式">
+        <button class="seg-btn active" data-scale="fit" id="btnScaleFit">自适应</button>
+        <button class="seg-btn" data-scale="true" id="btnScaleTrue">1:1 实物</button>
+      </div>
+
+      <button class="btn btn-amber" id="btnCalibrate">校准显示器</button>
+      <button class="btn btn-primary" id="btnExportNativeTop">导出融合壁纸 PNG</button>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <!-- LEFT: Device Library, Batch Selection & Specs -->
+    <aside class="panel panel-left">
+      <div>
+        <div class="sec-head">
+          <span class="sec-title">iPhone 机型库（勾选参与批量）</span>
+          <span class="sec-meta tabular" id="batchCountMeta">已选 6 款</span>
+        </div>
+        <div class="device-list" id="deviceList"></div>
+      </div>
+
+      <div id="comparePickerWrap" style="display:none;">
+        <div class="sec-head">
+          <span class="sec-title">双机对比副机（锁定同 px/mm）</span>
+        </div>
+        <select class="select-input" id="compareSelect"></select>
+      </div>
+
+      <div>
+        <div class="sec-head">
+          <span class="sec-title">中框材质与配色</span>
+          <span class="sec-meta" id="finishName">沙漠钛金属</span>
+        </div>
+        <div class="swatch-row" id="finishSwatches"></div>
+      </div>
+
+      <div>
+        <div class="sec-head">
+          <span class="sec-title">当前机型硬件参数</span>
+          <span class="sec-meta tabular" id="specYear">2025</span>
+        </div>
+        <div class="spec-grid tabular" id="specGrid"></div>
+      </div>
+    </aside>
+
+    <!-- CENTER: Precision Stage -->
+    <section class="stage-wrap" id="stageWrap">
+      <div class="stage-banner">
+        <div class="stage-chip tabular">
+          <span class="dot-live"></span>
+          <span id="scaleBadgeText">自适应比例</span>
+        </div>
+        <div class="stage-chip tabular">
+          <span class="dot-live dot-amber"></span>
+          <span id="cutoutBadgeText">下移灵动岛 · 125×37 pt · 顶距 20 pt</span>
+        </div>
+      </div>
+
+      <div class="phones-row" id="phonesRow"></div>
+
+      <div class="stage-dock">
+        <button class="seg-btn" data-tilt="flat" title="0° 平面正视（毫米校准专用）">正面 1:1</button>
+        <button class="seg-btn active" data-tilt="subtle" title="工业微立体 3D 钛金属厚边视角">微立体 3D</button>
+        <button class="seg-btn" data-tilt="hero" title="发布会悬浮斜角 3D 展示">悬浮斜角</button>
+        <span class="dock-sep" aria-hidden="true"></span>
+        <button class="seg-btn active" id="btnCadOff" data-cad="off">标尺关</button>
+        <button class="seg-btn" id="btnCadSafe" data-cad="safe">安全区</button>
+        <button class="seg-btn" id="btnCadFull" data-cad="full">全量 CAD</button>
+        <button class="btn" id="btnExportCalTarget" style="padding:5px 9px;">导出 1px 真机校准靶标</button>
+      </div>
+    </section>
+
+    <!-- RIGHT: Upload, Cutout Glow Engine & Batch Export -->
+    <aside class="panel panel-right">
+      <div>
+        <div class="sec-head">
+          <span class="sec-title">1. 导入壁纸</span>
+          <span class="sec-meta">本地无损渲染</span>
+        </div>
+        <label class="upload-zone" id="uploadZone" for="fileInput" aria-label="上传本地壁纸">
+          <input type="file" id="fileInput" class="upload-native-input" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" />
+          <div class="upload-title">点击上传、拖入或 Ctrl+V 粘贴壁纸</div>
+          <div class="upload-sub">支持 PNG / JPG / WebP / AVIF · 画面内直接拖拽构图</div>
+        </label>
+        <div class="preset-grid" id="presetGrid" style="margin-top:8px;"></div>
+      </div>
+
+      <div>
+        <div class="sec-head">
+          <span class="sec-title">2. 孔洞智能边框发光引擎</span>
+          <button class="seg-btn" id="btnAutoSample" style="padding:2px 7px;">重新吸色</button>
+        </div>
+        <div class="control-box">
+          <div class="glow-modes" id="glowModes">
+            <button class="mode-pill active" data-glow="neon">霓虹环</button>
+            <button class="mode-pill" data-glow="portal">传送门</button>
+            <button class="mode-pill" data-glow="glass">液态边</button>
+            <button class="mode-pill" data-glow="aura">柔光罩</button>
+            <button class="mode-pill" data-glow="prism">棱镜光</button>
+            <button class="mode-pill" data-glow="titanium">钛金边</button>
+            <button class="mode-pill" data-glow="ember">熔岩箔</button>
+            <button class="mode-pill" data-glow="cyber">机甲HUD</button>
+            <button class="mode-pill" data-glow="aurora">极光带</button>
+            <button class="mode-pill" data-glow="none">关闭</button>
+          </div>
+
+          <div class="toggle-row">
+            <span>自动提取壁纸孔洞周边主色</span>
+            <button class="switch on" id="toggleAutoColor" aria-label="自动吸色"></button>
+          </div>
+
+          <div class="color-pickers">
+            <label class="color-chip">
+              <span>主光</span>
+              <input type="color" id="glowColor1" value="#4AFF72" />
+              <span class="tabular" id="glowHex1">#4AFF72</span>
+            </label>
+            <label class="color-chip">
+              <span>辅光</span>
+              <input type="color" id="glowColor2" value="#4AE2E1" />
+              <span class="tabular" id="glowHex2">#4AE2E1</span>
+            </label>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>发光强度</span>
+              <span class="tabular" id="glowIntVal">105%</span>
+            </div>
+            <input type="range" id="glowIntSlider" min="0" max="150" step="1" value="105" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>外溢光晕半径</span>
+              <span class="tabular" id="glowRadVal">24 pt</span>
+            </div>
+            <input type="range" id="glowRadSlider" min="6" max="60" step="1" value="24" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>OLED 纯黑安全扩边（防真机露光）</span>
+              <span class="tabular" id="glowPadVal">+3 px</span>
+            </div>
+            <input type="range" id="glowPadSlider" min="-3" max="12" step="1" value="3" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>当前机型孔位微调 Y（按机型独立保存）</span>
+              <span class="tabular" id="cutoutYVal">0 px</span>
+            </div>
+            <input type="range" id="cutoutYSlider" min="-18" max="18" step="1" value="0" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>顶部融合暗角（增强浅色图发光对比）</span>
+              <span class="tabular" id="vigVal">18%</span>
+            </div>
+            <input type="range" id="vigSlider" min="0" max="65" step="1" value="18" />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-head">
+          <span class="sec-title">3. 构图微调与清晰度体检</span>
+          <button class="seg-btn" id="btnResetFraming" style="padding:2px 6px;">重置</button>
+        </div>
+        <div class="control-box">
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>缩放倍率 (Aspect Fill)</span>
+              <span class="tabular" id="zoomVal">1.00×</span>
+            </div>
+            <input type="range" id="zoomSlider" min="1" max="2.5" step="0.01" value="1" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head">
+              <span>偏移 X / Y</span>
+              <span class="tabular" id="offXYVal">0% / 0%</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input type="range" id="offXSlider" min="-100" max="100" step="1" value="0" />
+              <input type="range" id="offYSlider" min="-100" max="100" step="1" value="0" />
+            </div>
+          </div>
+          <div class="toggle-row">
+            <span>iOS 顶部延展模糊</span>
+            <button class="switch" id="toggleExtend" aria-label="顶部延展模糊"></button>
+          </div>
+        </div>
+        <div class="audit-card tabular" id="auditCard" style="margin-top:8px;"></div>
+      </div>
+
+      <div>
+        <div class="sec-head">
+          <span class="sec-title">4. 高清导出与多机型批量打包</span>
+        </div>
+        <div class="control-box">
+          <div class="toggle-row">
+            <span>样机图画幅</span>
+            <select class="select-input" id="mockupAspectSelect" style="width:176px;padding:4px 6px;"></select>
+          </div>
+          <div class="export-stack">
+            <button class="btn btn-primary" id="btnExportNative">导出当前融合壁纸</button>
+            <button class="btn" id="btnExportMockup">导出带手机样机图</button>
+            <button class="btn btn-amber full" id="btnBatchWallpapers">批量导出已选机型壁纸 (.zip)</button>
+            <button class="btn full" id="btnBatchMockups">批量导出已选机型样机图 (.zip)</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- 1:1 Physical Calibration Modal -->
+<div class="modal-backdrop" id="calModal" role="dialog" aria-modal="true" aria-labelledby="calTitle">
+  <div class="modal">
+    <h2 id="calTitle">1:1 实物尺寸校准（ISO ID-1 银行卡标准）</h2>
+    <p>将标准银行卡或身份证（宽 <strong>85.60 mm</strong> × 高 <strong>53.98 mm</strong>）贴在下方参考框上，拖动滑块使边框与实物重合，即可开启毫米级 1:1 实物大小预览。</p>
+    <div class="card-stage">
+      <div class="credit-card-ref" id="creditCardRef">
+        <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:600;">
+          <span>ISO ID-1 标准卡</span>
+          <span class="tabular" id="cardPxReadout">323.5 px</span>
+        </div>
+        <div style="font-size:11px;color:var(--accent-focal);" class="tabular">85.60 mm × 53.98 mm</div>
+      </div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-head">
+        <span>每毫米 CSS 像素数 (px/mm)</span>
+        <span class="tabular" id="pxPerMmVal">3.78 px/mm (96.0 DPI)</span>
+      </div>
+      <input type="range" id="pxPerMmSlider" min="2.2" max="6.5" step="0.01" value="3.78" />
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn" id="btnCalReset">恢复默认</button>
+      <button class="btn btn-primary" id="btnCalApply">应用并开启 1:1 实物模式</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="./devices.js?v=3"></script>
+<script src="./glow_engine.js?v=3"></script>
+<script src="./exporter.js?v=3"></script>
+<script src="./app.js?v=3"></script>
+</body>
+</html>
