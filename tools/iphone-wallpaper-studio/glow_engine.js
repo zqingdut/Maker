@@ -609,6 +609,19 @@ function renderPresetCanvas(presetId, w, h) {
   c.height = h;
   const ctx = c.getContext("2d");
 
+  if (presetId === "white-clay") {
+    // Pure white architectural studio clay blank model (白模)
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, w, h);
+    const soft = ctx.createRadialGradient(w * 0.5, h * 0.42, w * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    soft.addColorStop(0, "rgba(255,255,255,1)");
+    soft.addColorStop(0.75, "rgba(250,251,253,1)");
+    soft.addColorStop(1, "rgba(243,245,248,1)");
+    ctx.fillStyle = soft;
+    ctx.fillRect(0, 0, w, h);
+    return c;
+  }
+
   if (presetId === "portal-green") {
     ctx.fillStyle = "#030706";
     ctx.fillRect(0, 0, w, h);

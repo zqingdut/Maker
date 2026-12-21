@@ -464,7 +464,7 @@ html, body {
 .upload-title { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
 .upload-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; line-height: 1.35; }
 
-.preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .preset-thumb {
   aspect-ratio: 9 / 16; border-radius: 8px;
   border: 2px solid var(--border-subtle);
@@ -476,9 +476,13 @@ html, body {
 .preset-thumb.active { border-color: var(--brand-primary); }
 .preset-thumb canvas { width: 100%; height: 100%; display: block; }
 .preset-label {
-  position: absolute; left: 3px; right: 3px; bottom: 3px;
-  font-size: 10px; font-weight: 600; color: #fff;
+  position: absolute; left: 2px; right: 2px; bottom: 3px;
+  font-size: 9.5px; font-weight: 600; color: #fff;
   text-shadow: 0 1px 4px rgba(0,0,0,0.85); text-align: center;
+}
+.preset-thumb.is-light .preset-label {
+  color: #181C22;
+  text-shadow: 0 1px 2px rgba(255,255,255,0.85);
 }
 
 .control-box {

@@ -287,7 +287,8 @@ function renderMockupCanvas(device, state) {
     // Home indicator
     const hiW = 134 * ptToPx;
     const hiH = 5 * ptToPx;
-    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    const isDarkInk = state.clockColor && (state.clockColor.startsWith("rgba(20") || state.clockColor.startsWith("#1") || state.clockColor.startsWith("#0"));
+    ctx.fillStyle = isDarkInk ? "rgba(24,28,34,0.82)" : "rgba(255,255,255,0.88)";
     ctx.beginPath();
     ctx.roundRect(sx + (sw - hiW) / 2, sy + sh - 13 * ptToPx, hiW, hiH, hiH / 2);
     ctx.fill();

@@ -5,6 +5,7 @@ const { sampleCutoutColors, composeWallpaperCanvas, renderPresetCanvas, renderCa
 const { buildZipBlob, canvasToUint8Array, triggerDownload, renderNativeWallpaperCanvas, renderMockupCanvas } = NS;
 
 const PRESETS = [
+  { id: "white-clay", name: "纯白白模", light: true },
   { id: "portal-green", name: "能量传送门" },
   { id: "alpine", name: "雪山暮光" },
   { id: "silk", name: "曜夜丝绸" }
@@ -40,25 +41,25 @@ const state = {
   deviceOffsets: loadSavedOffsets(),
 
   wallpaperType: "preset",
-  presetId: "portal-green",
+  presetId: "white-clay",
   wallpaperImg: null,
-  wallpaperName: "内置 · 能量传送门 (1320×2868)",
+  wallpaperName: "内置 · 纯白白模 (1320×2868)",
   wallpaperW: 1320,
   wallpaperH: 2868,
   zoom: 1.0,
   offX: 0,
   offY: 0,
   extendTop: false,
-  topVignette: 18,
+  topVignette: 0,
 
-  glowStyle: "neon",     // neon | portal | glass | aura | none
+  glowStyle: "titanium",     // neon | portal | glass | aura | none
   autoColor: true,
-  glowColor1: "#4AFF72",
-  glowColor2: "#4AE2E1",
+  glowColor1: "#38BDF8",
+  glowColor2: "#818CF8",
   glowIntensity: 105,
   glowRadius: 24,
   glowSafetyPad: 3,
-  glowBlend: "screen",
+  glowBlend: "source-over",
 
   clockColor: "rgba(255,255,255,0.92)",
   mockupAspect: "xhs-3-4"
@@ -359,8 +360,9 @@ function createPhoneUnit(device, pxPerMm, suffix) {
     sb.style.alignItems = "center";
     sb.style.fontSize = `${Math.max(7, 14 * ptToCss).toFixed(1)}px`;
     sb.style.fontWeight = "600";
-    sb.style.color = "#fff";
-    sb.style.textShadow = "0 1px 3px rgba(0,0,0,0.5)";
+    const isDarkInk = state.clockColor && (state.clockColor.startsWith("rgba(20") || state.clockColor.startsWith("#1") || state.clockColor.startsWith("#0"));
+    sb.style.color = isDarkInk ? "#181C22" : "#fff";
+    sb.style.textShadow = isDarkInk ? "none" : "0 1px 3px rgba(0,0,0,0.5)";
     sb.style.pointerEvents = "none";
     sb.innerHTML = `<span class="tabular">${state.viewMode === "home" ? `${hh}:${mm}` : "5G"}</span><span style="font-size:0.85em;opacity:0.92;">100%</span>`;
     screen.appendChild(sb);
@@ -432,7 +434,8 @@ function createPhoneUnit(device, pxPerMm, suffix) {
     hi.style.width = `${(134 * ptToCss).toFixed(1)}px`;
     hi.style.height = `${Math.max(2, 5 * ptToCss).toFixed(1)}px`;
     hi.style.borderRadius = "999px";
-    hi.style.background = "rgba(255,255,255,0.88)";
+    const isDarkHi = state.clockColor && (state.clockColor.startsWith("rgba(20") || state.clockColor.startsWith("#1") || state.clockColor.startsWith("#0"));
+    hi.style.background = isDarkHi ? "rgba(24,28,34,0.82)" : "rgba(255,255,255,0.88)";
     hi.style.pointerEvents = "none";
     screen.appendChild(hi);
   }
@@ -678,7 +681,7 @@ function renderPresets() {
   presetGrid.innerHTML = "";
   PRESETS.forEach(p => {
     const btn = document.createElement("button");
-    btn.className = "preset-thumb" + (state.wallpaperType === "preset" && state.presetId === p.id ? " active" : "");
+    btn.className = "preset-thumb" + (p.light ? " is-light" : "") + (state.wallpaperType === "preset" && state.presetId === p.id ? " active" : "");
     btn.appendChild(renderPresetCanvas(p.id, 110, 196));
     const lbl = document.createElement("span");
     lbl.className = "preset-label";
@@ -708,7 +711,18 @@ function loadPreset(presetId) {
   const p = PRESETS.find(x => x.id === presetId);
   state.wallpaperName = `内置 · ${p ? p.name : presetId} (1320×2868)`;
   state.zoom = 1.0; state.offX = 0; state.offY = 0;
-  if (state.autoColor) runAutoColorSample();
+  if (presetId === "white-clay") {
+    state.topVignette = 0;
+    state.glowBlend = "source-over";
+    state.clockColor = "rgba(20,24,30,0.92)";
+    state.glowColor1 = "#38BDF8";
+    state.glowColor2 = "#818CF8";
+  } else {
+    state.topVignette = 18;
+    state.glowBlend = "screen";
+    state.clockColor = "rgba(255,255,255,0.92)";
+    if (state.autoColor) runAutoColorSample();
+  }
   syncControlReadouts();
   renderAll();
 }
@@ -728,6 +742,8 @@ function applyLoadedImage(img, fileName) {
   state.wallpaperH = h;
   state.wallpaperName = fileName || "已上传壁纸";
   state.zoom = 1.0; state.offX = 0; state.offY = 0;
+  state.glowBlend = "screen";
+  state.clockColor = "rgba(255,255,255,0.92)";
   if (state.autoColor) runAutoColorSample();
   syncControlReadouts();
   renderAll();
@@ -1048,6 +1064,6 @@ window.__TRUESCALE_QA__ = {
 };
 
 // Boot
-loadPreset("portal-green");
+loadPreset("white-clay");
 
 })(window.TrueScale = window.TrueScale || {});
