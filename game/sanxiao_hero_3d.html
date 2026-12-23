@@ -311,7 +311,13 @@
     transition: all 0.2s;
   }
 
-  .combo-toast.show { opacity: 1; transform: scale(1); }
+  .combo-toast.show { opacity: 1; animation: comboKineticPop 0.34s cubic-bezier(0.22, 1.45, 0.36, 1) both; }
+  @keyframes comboKineticPop {
+    0%   { opacity: 0; transform: translate3d(0, 8px, 0) scale3d(0.55, 0.55, 1); }
+    48%  { opacity: 1; transform: translate3d(0, -3px, 0) scale3d(1.18, 1.12, 1); }
+    76%  { opacity: 1; transform: translate3d(0, 1px, 0) scale3d(0.95, 1.03, 1); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  }
 
   .boss-warning {
     background: rgba(155, 22, 18, 0.92);
@@ -424,7 +430,69 @@
     from { transform: scale(1); filter: brightness(1); }
     to { transform: scale(1.1); filter: brightness(1.3) drop-shadow(0 0 7px #fff2a6); }
   }
-  .gem-tile.clearing { transform: scale(1.28); opacity: 0; }
+  .gem-tile.clearing {
+    z-index: 6;
+    animation: gemAnticipatePop 0.215s cubic-bezier(0.28, 0.84, 0.42, 1) forwards;
+    transform-origin: center center;
+    backface-visibility: hidden;
+  }
+  @keyframes gemAnticipatePop {
+    0%   { transform: scale3d(1, 1, 1); opacity: 1; filter: brightness(1); }
+    26%  { transform: scale3d(0.84, 0.88, 1); opacity: 1; filter: brightness(1.18); }
+    58%  { transform: scale3d(1.24, 1.32, 1); opacity: 0.92; filter: brightness(1.55) drop-shadow(0 0 10px rgba(255,235,140,0.85)); }
+    100% { transform: scale3d(0.18, 0.18, 1); opacity: 0; filter: brightness(1.9); }
+  }
+  /* Volume-preserving Multi-Bounce Squash & Stretch landing (sx * sy ≈ 1.0) */
+  .gem-tile.landing {
+    animation: gemLandSquash 0.30s cubic-bezier(0.2, 0.9, 0.3, 1.15) var(--land-delay, 0ms) both;
+    transform-origin: center 88%;
+    backface-visibility: hidden;
+  }
+  @keyframes gemLandSquash {
+    0%   { transform: translate3d(0, 0, 0) scale3d(1.16, 0.80, 1); }
+    34%  { transform: translate3d(0, -4.5px, 0) scale3d(0.92, 1.09, 1); }
+    62%  { transform: translate3d(0, 0, 0) scale3d(1.05, 0.95, 1); }
+    82%  { transform: translate3d(0, -1.2px, 0) scale3d(0.985, 1.015, 1); }
+    100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  }
+  /* Neighbor Staggered Ripple (Manhattan distance 1..2) */
+  .gem-tile.neighbor-ripple {
+    animation: gemNeighborRipple 0.26s cubic-bezier(0.24, 1.2, 0.4, 1) var(--rip-delay, 0ms) both;
+    transform-origin: center center;
+    backface-visibility: hidden;
+  }
+  @keyframes gemNeighborRipple {
+    0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1); }
+    35%  { transform: translate3d(0, var(--rip-y, -4px), 0) rotate(var(--rip-rot, 2deg)) scale3d(1.04, 0.96, 1); }
+    72%  { transform: translate3d(0, 1px, 0) rotate(calc(var(--rip-rot, 2deg) * -0.3)) scale3d(0.98, 1.02, 1); }
+    100% { transform: translate3d(0, 0, 0) rotate(0deg) scale3d(1, 1, 1); }
+  }
+  /* Element-Matched Expanding Impact Ring VFX */
+  .gem-impact-ring {
+    position: absolute;
+    pointer-events: none;
+    z-index: 7;
+    border-radius: 50%;
+    border: 2px solid var(--ring-color, #ffe899);
+    box-shadow: 0 0 10px var(--ring-color, #ffe899);
+    animation: gemImpactRing 0.30s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes gemImpactRing {
+    0%   { transform: scale3d(0.32, 0.32, 1); opacity: 0.85; border-width: 3px; }
+    100% { transform: scale3d(1.72, 1.72, 1); opacity: 0; border-width: 1px; }
+  }
+  /* Subtle Micro Screen Shake on combo >= 2 or special */
+  .board-shake-light {
+    animation: boardMicroShake 0.22s ease-out both;
+  }
+  @keyframes boardMicroShake {
+    0%   { transform: translate3d(0, 0, 0); }
+    20%  { transform: translate3d(-2.2px, 1.2px, 0); }
+    45%  { transform: translate3d(2.0px, -1.4px, 0); }
+    70%  { transform: translate3d(-1.0px, 0.6px, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+  }
   .gem-inner { width: 100%; height: 100%; position: relative; display: flex; align-items: center; justify-content: center; }
   .gem-inner svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
   .special-badge {
@@ -2631,6 +2699,11 @@
       this.tone(420, 0.045, 'sine', 0.065, 580);
       this.noiseBurst(0.025, 2600, 1.8, 0.035, 'bandpass');
     }
+    playLandThud(dropDist = 1) {
+      const intensity = Math.min(1, Math.max(0.25, dropDist / 5));
+      this.tone(175 + intensity * 45, 0.042, 'triangle', 0.028 * intensity, 96);
+      this.noiseBurst(0.018, 1200 + intensity * 500, 2.0, 0.014 * intensity, 'bandpass');
+    }
     playInvalid() {
       this.tone(190, 0.08, 'triangle', 0.09, 130);
       setTimeout(() => this.tone(150, 0.09, 'triangle', 0.08, 105), 65);
@@ -4438,6 +4511,55 @@
       if (!this.findAnyValidMove()) { await this.wait(200); this.reshuffle(); }
       this.state = 'Idle';
     }
+    spawnImpactRing(r, c, color) {
+      const pct = 100 / this.size;
+      const ring = document.createElement('div');
+      ring.className = 'gem-impact-ring';
+      ring.style.width = `${pct}%`;
+      ring.style.height = `${pct}%`;
+      ring.style.left = `${c * pct}%`;
+      ring.style.top = `${r * pct}%`;
+      ring.style.setProperty('--ring-color', color || '#ffe899');
+      this.gridEl.appendChild(ring);
+      setTimeout(() => ring.remove(), 320);
+    }
+    triggerNeighborRipple(clearCoords) {
+      const visited = new Set();
+      clearCoords.forEach(k => {
+        const [cr, cc] = k.split(',').map(Number);
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            const dist = Math.abs(dr) + Math.abs(dc);
+            if (dist === 0 || dist > 2) continue;
+            const nr = cr + dr, nc = cc + dc;
+            if (nr < 0 || nr >= this.size || nc < 0 || nc >= this.size) continue;
+            const nk = `${nr},${nc}`;
+            if (clearCoords.has(nk) || visited.has(nk)) continue;
+            const nt = this.cells[nr][nc];
+            if (!nt || !nt.el) continue;
+            visited.add(nk);
+            const nudgeY = dist === 1 ? -5 : -2.5;
+            const rot = (dc >= 0 ? 1 : -1) * (dist === 1 ? 3.2 : 1.5);
+            nt.el.style.setProperty('--rip-delay', `${dist * 32}ms`);
+            nt.el.style.setProperty('--rip-y', `${nudgeY}px`);
+            nt.el.style.setProperty('--rip-rot', `${rot}deg`);
+            nt.el.classList.remove('neighbor-ripple');
+            void nt.el.offsetWidth;
+            nt.el.classList.add('neighbor-ripple');
+            setTimeout(() => nt.el && nt.el.classList.remove('neighbor-ripple'), 340 + dist * 32);
+          }
+        }
+      });
+    }
+    applyLandingSquash(tile, dropDist) {
+      if (!tile || !tile.el) return;
+      const delay = Math.min(72, Math.max(0, dropDist * 16));
+      tile.el.style.setProperty('--land-delay', `${delay}ms`);
+      tile.el.classList.remove('landing');
+      void tile.el.offsetWidth;
+      tile.el.classList.add('landing');
+      setTimeout(() => tile.el && tile.el.classList.remove('landing'), 380 + delay);
+    }
     async executeClear(clearCoords, creations, combo, specialTriggered) {
       const counts = { fire: 0, wood: 0, frost: 0, thunder: 0, spirit: 0 };
       const createMap = new Map(creations.map(cr => [`${cr.r},${cr.c}`, cr]));
@@ -4445,31 +4567,54 @@
       clearCoords.forEach(k => {
         const [r, c] = k.split(',').map(Number), tile = this.cells[r][c];
         if (!tile) return;
+        const fxColor = ELEMENTS[tile.type].light || '#ffe066';
         counts[ELEMENTS[tile.type].id]++;
-        this.spawnGemShatter(r, c, ELEMENTS[tile.type].light || '#ffe066', tile.special);
+        this.spawnGemShatter(r, c, fxColor, tile.special);
+        this.spawnImpactRing(r, c, fxColor);
         if (!createMap.has(k)) tile.el.classList.add('clearing');
       });
+      this.triggerNeighborRipple(clearCoords);
+      if (combo >= 2 || specialTriggered) {
+        this.gridEl.classList.remove('board-shake-light');
+        void this.gridEl.offsetWidth;
+        this.gridEl.classList.add('board-shake-light');
+        setTimeout(() => this.gridEl.classList.remove('board-shake-light'), 250);
+      }
       try { this.onMatchBatch(counts, combo, specialTriggered); } catch (err) { console.error('[onMatchBatch error]', err); }
-      await this.wait(170);
+      await this.wait(220);
       clearCoords.forEach(k => {
         const [r, c] = k.split(',').map(Number), tile = this.cells[r][c];
         if (!tile) return;
-        if (createMap.has(k)) { const cr = createMap.get(k); tile.special = cr.special; tile.type = cr.type; this.renderTileVisual(tile); }
+        if (createMap.has(k)) { const cr = createMap.get(k); tile.special = cr.special; tile.type = cr.type; this.renderTileVisual(tile); this.applyLandingSquash(tile, 0); }
         else { tile.el.remove(); this.cells[r][c] = null; }
       });
+      let maxDrop = 0;
       for (let c = 0; c < this.size; c++) {
         let writeR = this.size - 1;
         for (let r = this.size - 1; r >= 0; r--) {
           if (this.cells[r][c]) {
             const tile = this.cells[r][c];
-            if (writeR !== r) { this.cells[writeR][c] = tile; this.cells[r][c] = null; tile.r = writeR; this.positionTile(tile); }
+            if (writeR !== r) {
+              const dropDist = writeR - r;
+              if (dropDist > maxDrop) maxDrop = dropDist;
+              this.cells[writeR][c] = tile; this.cells[r][c] = null; tile.r = writeR; this.positionTile(tile);
+              setTimeout(() => this.applyLandingSquash(tile, dropDist), 150);
+            }
             writeR--;
           }
         }
         let sp = 1;
-        for (let r = writeR; r >= 0; r--) { this.cells[r][c] = this.createTile(r, c, Math.floor(Math.random() * 5), null, sp + 1); sp++; }
+        for (let r = writeR; r >= 0; r--) {
+          const dropDist = sp + 1;
+          if (dropDist > maxDrop) maxDrop = dropDist;
+          const nt = this.createTile(r, c, Math.floor(Math.random() * 5), null, dropDist);
+          this.cells[r][c] = nt;
+          setTimeout(() => this.applyLandingSquash(nt, dropDist), 165);
+          sp++;
+        }
       }
-      await this.wait(210);
+      if (maxDrop > 0) setTimeout(() => sfx.playLandThud && sfx.playLandThud(maxDrop), 165);
+      await this.wait(270);
     }
     findAnyValidMove() {
       const okSwap = (r1, c1, r2, c2) => {
