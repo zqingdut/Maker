@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BestPFP · Voice-Directed H5 Studio</title>
+<style>
+  :root {
+    --bg: #040507;
+    --surface: #0e1015;
+    --border: rgba(255,255,255,0.12);
+    --text: #f5f7fa;
+    --muted: #94a3b8;
+    --accent: #5865f2;
+    --rose: #ec4899;
+    --cyan: #38bdf8;
+    --emerald: #22c55e;
+    --vermilion: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    user-select: none; -webkit-font-smoothing: antialiased;
+  }
+
+  #stage {
+    position: relative; width: 100vw; height: 100vh;
+    overflow: hidden; background: var(--bg);
+  }
+
+  /* Built-in Scene Containers */
+  .scene {
+    position: absolute; inset: 0;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .scene.active { opacity: 1; pointer-events: auto; }
+  body.custom-h5-active .scene { opacity: 0 !important; pointer-events: none !important; }
+
+  /* ---------- CUSTOM IMPORTED H5 LIVE STAGE ---------- */
+  #custom-h5-layer {
+    position: absolute; inset: 0; z-index: 20;
+    background: #000; display: none;
+  }
+  body.custom-h5-active #custom-h5-layer { display: block; }
+  #h5-frame {
+    width: 100%; height: 100%; border: 0; display: block; background: #000;
+  }
+  #h5-badge {
+    position: absolute; top: 18px; left: 20px; z-index: 26;
+    display: none; align-items: center; gap: 8px;
+    background: rgba(12,14,20,0.78); backdrop-filter: blur(12px);
+    padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+    font-size: 12px; color: #e2e8f0;
+  }
+  body.custom-h5-active #h5-badge { display: flex; }
+  body.clean-mode #h5-badge { opacity: 0; pointer-events: none; }
+  #h5-badge button {
+    border: 0; background: rgba(255,255,255,0.14); color: #fff;
+    padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  #h5-badge button:hover { background: rgba(255,255,255,0.25); }
+
+  /* ---------- SCENE 0: WAKE-UP ---------- */
+  #s0 { background: radial-gradient(circle at 50% 48%, rgba(88,101,242,0.08), #020305 60%); }
+  .s0-tag {
+    position: absolute; top: 24px; left: 28px;
+    font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase;
+    color: rgba(255,255,255,0.42); font-weight: 600;
+  }
+
+  /* ---------- SCENE 1: 7 STAGGERED STRIPS ---------- */
+  #s1 { background: #050608; flex-direction: column; padding: 66px 36px 28px; justify-content: flex-start; }
+  .s1-header {
+    width: 100%; display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 18px; z-index: 4;
+  }
+  .s1-brand { font-size: clamp(22px, 2.8vw, 34px); font-weight: 700; letter-spacing: -0.02em; }
+  .s1-meta { font-size: 12px; color: var(--muted); text-align: right; line-height: 1.5; }
+  .strips-7 {
+    width: 100%; flex: 1; display: grid; grid-template-columns: repeat(7, 1fr);
+    gap: 10px; align-items: stretch; padding-bottom: 24px;
+  }
+  .strip-col {
+    position: relative; border-radius: 10px; overflow: hidden;
+    background: #11131a; border: 1px solid rgba(255,255,255,0.08);
+    transform: translateY(110px); opacity: 0;
+    transition: transform 0.85s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.65s ease;
+  }
+  #s1.active .strip-col { opacity: 1; transform: translateY(var(--stagger, 0px)); }
+  .strip-col canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .strip-label {
+    position: absolute; bottom: 14px; left: 10px;
+    writing-mode: vertical-rl; transform: rotate(180deg);
+    font-size: 14px; font-weight: 700; letter-spacing: 0.08em;
+    color: rgba(255,255,255,0.92); text-shadow: 0 2px 12px rgba(0,0,0,0.85);
+  }
+  .strip-num {
+    position: absolute; top: 10px; left: 10px; font-size: 10px;
+    font-weight: 600; color: rgba(255,255,255,0.65); background: rgba(0,0,0,0.45);
+    padding: 2px 6px; border-radius: 4px; backdrop-filter: blur(6px);
+  }
+
+  /* ---------- SCENE 2: HERO EXPAND + LAYERED TYPOGRAPHY ---------- */
+  #s2 { background: #0c1218; }
+  .s2-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    transform: scale(1.08); transition: transform 4.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #s2.active .s2-bg { transform: scale(1.0); }
+  .s2-bigtype {
+    position: absolute; top: 9%; left: 50%; transform: translateX(-50%) translateY(40px);
+    font-size: clamp(72px, 16vw, 220px); font-weight: 900; letter-spacing: -0.04em;
+    color: #ef4444; line-height: 0.86; white-space: nowrap; opacity: 0;
+    text-shadow: 0 18px 60px rgba(239,68,68,0.28);
+    transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s, opacity 0.6s ease 0.15s;
+    z-index: 2;
+  }
+  #s2.active .s2-bigtype { opacity: 0.94; transform: translateX(-50%) translateY(0); }
+  .s2-fg-subject {
+    position: relative; z-index: 3; width: min(44vw, 420px); aspect-ratio: 1 / 1;
+    border-radius: 50%; overflow: hidden;
+    box-shadow: 0 30px 90px rgba(0,0,0,0.75), 0 0 0 2px rgba(255,255,255,0.18);
+    transform: translateY(36px) scale(0.92); opacity: 0;
+    transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s, opacity 0.7s ease 0.28s;
+  }
+  #s2.active .s2-fg-subject { opacity: 1; transform: translateY(18px) scale(1); }
+  .s2-fg-subject canvas { width: 100%; height: 100%; display: block; }
+  .s2-caption {
+    position: absolute; right: 44px; bottom: 84px; z-index: 5;
+    display: flex; gap: 28px; align-items: flex-end; text-align: left;
+    background: rgba(8,10,14,0.52); backdrop-filter: blur(14px);
+    padding: 14px 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12);
+  }
+  .s2-caption h3 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .s2-caption p { font-size: 12px; color: rgba(255,255,255,0.75); line-height: 1.5; }
+
+  /* ---------- SCENE 3: MATCHING PFP SPLITTER LIVE ---------- */
+  #s3 { background: radial-gradient(circle at 50% 35%, #161826, #08090d 72%); flex-direction: column; gap: 20px; padding: 24px; }
+  .s3-grid {
+    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px;
+    width: min(1060px, 94vw); align-items: center;
+  }
+  @media (max-width: 780px) { .s3-grid { grid-template-columns: 1fr; } }
+  .s3-wide-box {
+    position: relative; border-radius: 16px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.14); background: #0d0f15;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+  }
+  .s3-wide-box canvas { width: 100%; height: auto; display: block; }
+  .s3-discord-panel {
+    background: #1e1f22; border-radius: 16px; padding: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .s3-rings { display: flex; justify-content: center; gap: 22px; }
+  .s3-ring-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .s3-ring {
+    position: relative; width: 92px; height: 92px; border-radius: 50%;
+    padding: 3px; background: linear-gradient(135deg, var(--c1), var(--c2));
+    box-shadow: 0 12px 28px rgba(0,0,0,0.5);
+  }
+  .s3-ring canvas { width: 100%; height: 100%; border-radius: 50%; display: block; }
+  .s3-online {
+    position: absolute; right: 3px; bottom: 3px; width: 18px; height: 18px;
+    border-radius: 50%; background: #23a55a; border: 4px solid #1e1f22;
+  }
+  .s3-chat { background: #2b2d31; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .s3-msg { display: flex; align-items: center; gap: 10px; opacity: 0; transform: translateY(10px); transition: 0.45s ease; }
+  #s3.active .s3-msg { opacity: 1; transform: translateY(0); }
+  #s3.active .s3-msg:nth-child(2) { transition-delay: 0.35s; }
+  .s3-msg canvas { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; }
+  .s3-msg-name { font-size: 13px; font-weight: 700; color: #f2f3f5; }
+  .s3-msg-txt { font-size: 12px; color: #dbdee1; }
+
+  /* ---------- SCENE 4: HIGH-CONTRAST DISCORD / CYBER ---------- */
+  #s4 { background: #030407; }
+  .s4-bigtype {
+    position: absolute; top: 10%; left: 50%; transform: translateX(-50%) translateY(60px);
+    font-size: clamp(72px, 16.5vw, 230px); font-weight: 900; letter-spacing: -0.03em;
+    color: #f8f5e6; line-height: 0.85; opacity: 0;
+    transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s ease;
+    z-index: 2;
+  }
+  #s4.active .s4-bigtype { opacity: 0.95; transform: translateX(-50%) translateY(0); }
+  .s4-tower {
+    position: relative; z-index: 3; width: min(46vw, 440px); aspect-ratio: 1 / 1;
+    border-radius: 26px; overflow: hidden;
+    box-shadow: 0 36px 100px rgba(88,101,242,0.32), 0 0 0 1px rgba(255,255,255,0.16);
+    transform: translateY(28px) scale(0.95); opacity: 0;
+    transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s, opacity 0.6s ease 0.15s;
+  }
+  #s4.active .s4-tower { opacity: 1; transform: translateY(22px) scale(1); }
+  .s4-tower canvas { width: 100%; height: 100%; display: block; }
+  .s4-badges {
+    position: absolute; right: 44px; bottom: 88px; z-index: 5;
+    display: flex; align-items: center; gap: 14px;
+    background: rgba(15,17,24,0.75); backdrop-filter: blur(12px);
+    padding: 12px 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14);
+  }
+
+  /* ---------- SCENE 5: 3 DEVICES MOCKUP ---------- */
+  #s5 {
+    background: radial-gradient(circle at 50% 42%, #1d2233, #07080d 72%);
+    flex-direction: column; gap: 18px; perspective: 1400px;
+  }
+  .s5-title {
+    font-size: clamp(18px, 2.4vw, 28px); font-weight: 700; letter-spacing: -0.01em;
+    color: rgba(255,255,255,0.92); text-align: center;
+  }
+  .s5-title span { color: var(--muted); font-weight: 400; margin-left: 10px; font-size: 0.72em; }
+  .devices-stage {
+    position: relative; width: min(980px, 94vw); height: min(430px, 56vh);
+    display: flex; align-items: center; justify-content: center; gap: 24px;
+    transform-style: preserve-3d;
+  }
+  .mac-frame {
+    width: min(500px, 52vw); aspect-ratio: 16 / 10;
+    background: #14161d; border-radius: 16px; padding: 10px 10px 18px;
+    border: 2px solid rgba(255,255,255,0.18);
+    box-shadow: 0 36px 90px rgba(0,0,0,0.75);
+    position: relative; transform: scale(1.22); opacity: 0;
+    transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s ease;
+  }
+  #s5.active .mac-frame { transform: scale(1); opacity: 1; }
+  .mac-frame::after {
+    content: ""; position: absolute; left: -6%; right: -6%; bottom: -10px; height: 10px;
+    background: linear-gradient(180deg, #3b404e, #181a20);
+    border-radius: 0 0 12px 12px;
+  }
+  .mac-screen { width: 100%; height: 100%; border-radius: 8px; overflow: hidden; position: relative; }
+  .mac-screen canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .fold-duo {
+    width: min(210px, 24vw); aspect-ratio: 1 / 1.05;
+    display: flex; transform-style: preserve-3d;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    filter: drop-shadow(0 26px 40px rgba(0,0,0,0.75));
+  }
+  .fold-half {
+    width: 50%; height: 100%; background: #0f1118;
+    border: 2px solid rgba(255,255,255,0.28); overflow: hidden; position: relative;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .fold-left { border-radius: 14px 0 0 14px; transform-origin: right center; }
+  .fold-right { border-radius: 0 14px 14px 0; transform-origin: left center; }
+  .fold-duo.pose-tent .fold-left { transform: rotateY(34deg); }
+  .fold-duo.pose-tent .fold-right { transform: rotateY(-34deg); }
+  .fold-duo.pose-flat { transform: rotateZ(-6deg) rotateY(8deg); }
+  .fold-duo.pose-flat .fold-left { transform: rotateY(4deg); }
+  .fold-duo.pose-flat .fold-right { transform: rotateY(-4deg); }
+  .fold-duo.pose-stand { transform: rotateX(22deg) rotateY(-18deg); }
+  .fold-duo.pose-stand .fold-left { transform: rotateY(16deg); }
+  .fold-duo.pose-stand .fold-right { transform: rotateY(-16deg); }
+  .fold-half canvas { width: 200%; height: 100%; object-fit: cover; display: block; }
+  .fold-right canvas { transform: translateX(-50%); }
+  .clock-overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start; padding-top: 16%;
+    color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,0.65); pointer-events: none;
+  }
+  .clock-time { font-size: clamp(22px, 3.2vw, 42px); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .clock-date { font-size: 10px; font-weight: 600; opacity: 0.85; margin-bottom: 4px; }
+
+  .iphone-frame {
+    width: min(148px, 18vw); aspect-ratio: 9 / 19.2;
+    background: #101218; border-radius: 26px; padding: 6px;
+    border: 2px solid rgba(255,255,255,0.24);
+    box-shadow: 0 30px 70px rgba(0,0,0,0.75);
+    position: relative; transform: translateX(40px); opacity: 0;
+    transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.12s, opacity 0.6s ease 0.12s;
+  }
+  #s5.active .iphone-frame { transform: translateX(0); opacity: 1; }
+  .iphone-screen { width: 100%; height: 100%; border-radius: 20px; overflow: hidden; position: relative; }
+  .iphone-screen canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* ---------- SCENE 6: AURORA GLASS + 3D PARALLAX CAROUSEL ---------- */
+  #s6 { background: #030605; flex-direction: column; }
+  #aurora-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .s6-header {
+    position: absolute; top: 64px; left: 36px; right: 36px;
+    display: flex; justify-content: space-between; align-items: baseline; z-index: 4;
+  }
+  .s6-title-wrap h2 { font-size: clamp(22px, 3vw, 34px); font-weight: 700; }
+  .s6-title-wrap p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .s6-counter { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #86efac; }
+  .carousel-stage {
+    position: relative; width: 100%; height: 64vh; z-index: 3;
+    display: flex; align-items: center; justify-content: center;
+    perspective: 1200px;
+  }
+  .c-card {
+    position: absolute; width: min(560px, 68vw); aspect-ratio: 16 / 10;
+    border-radius: 18px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: #0c1014;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.8);
+    transition: transform 0.52s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.42s ease, filter 0.42s ease;
+  }
+  .c-card canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .c-card-tag {
+    position: absolute; left: 16px; bottom: 14px;
+    background: rgba(0,0,0,0.58); backdrop-filter: blur(10px);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+
+  /* ---------- SCENE 7: 16 STRIPS + CALLIGRAPHY FINALE ---------- */
+  #s7 { background: #030406; flex-direction: column; justify-content: flex-start; }
+  .strips-16 {
+    width: 100%; height: 74vh; display: grid; grid-template-columns: repeat(16, 1fr);
+    gap: 2px; transition: opacity 0.7s ease, transform 0.8s ease;
+  }
+  .strips-16.fade-out { opacity: 0; transform: scale(0.96); }
+  .strips-16 canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .s7-footer {
+    width: 100%; flex: 1; display: flex; align-items: center; justify-content: flex-end;
+    padding: 0 42px; text-align: right; transition: opacity 0.6s ease;
+  }
+  .s7-footer.fade-out { opacity: 0; }
+  .s7-footer h2 { font-size: clamp(20px, 2.8vw, 32px); font-weight: 700; }
+  .s7-footer p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .calligraphy-wrap {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px;
+    opacity: 0; pointer-events: none; transition: opacity 0.55s ease;
+  }
+  .calligraphy-wrap.show { opacity: 1; }
+  .calligraphy-svg { width: min(560px, 84vw); height: auto; overflow: visible; }
+  .calli-path {
+    fill: none; stroke: #ffffff; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 1600; stroke-dashoffset: 1600;
+  }
+  .calligraphy-wrap.show .calli-path {
+    animation: drawStroke 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes drawStroke { to { stroke-dashoffset: 0; } }
+  .calli-sub {
+    letter-spacing: 0.38em; font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.72);
+    opacity: 0; transform: translateY(10px); transition: 0.6s ease 0.8s;
+  }
+  .calligraphy-wrap.show .calli-sub { opacity: 1; transform: translateY(0); }
+
+  /* ---------- CENTER VOICE ORB OVERLAY (ALWAYS ON TOP, CLICK-THROUGH) ---------- */
+  #orb-layer {
+    position: absolute; left: 50%; bottom: 68px; transform: translateX(-50%);
+    z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    pointer-events: none; transition: bottom 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s ease;
+  }
+  #orb-layer.center-stage { bottom: 50%; transform: translate(-50%, 42%); }
+  #orb-cv { width: 124px; height: 124px; mix-blend-mode: screen; transition: width 0.45s ease, height 0.45s ease; }
+  #orb-layer.center-stage #orb-cv { width: 210px; height: 210px; }
+
+  #subtitles {
+    text-align: center; max-width: min(760px, 90vw);
+    padding: 8px 18px; border-radius: 14px;
+    background: rgba(0,0,0,0.52); backdrop-filter: blur(10px);
+    transition: opacity 0.25s ease;
+  }
+  #subtitles.hidden { opacity: 0; }
+  #sub-zh { font-size: clamp(15px, 1.9vw, 21px); font-weight: 700; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,0.9); }
+  #sub-en { font-size: clamp(11px, 1.2vw, 13px); color: rgba(255,255,255,0.74); margin-top: 3px; }
+
+  /* ---------- OPTIONAL BOTTOM-LEFT WEBCAM PIP ---------- */
+  #pip-box {
+    position: absolute; left: 22px; bottom: 22px; z-index: 35;
+    width: 148px; height: 196px; border-radius: 22px; overflow: hidden;
+    background: #14171f; border: 2px solid rgba(255,255,255,0.22);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.7);
+    display: none; align-items: center; justify-content: center;
+  }
+  #pip-box.show { display: flex; }
+  #pip-video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #pip-placeholder {
+    font-size: 11px; color: var(--muted); text-align: center; padding: 12px; line-height: 1.5;
+  }
+
+  /* ---------- DIRECTOR CONTROL HUD ---------- */
+  #hud {
+    position: absolute; top: 14px; right: 16px; z-index: 50;
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+    background: rgba(12,14,20,0.8); backdrop-filter: blur(16px);
+    padding: 7px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  body.clean-mode #hud, body.clean-mode #scene-bar { opacity: 0; pointer-events: none; transform: translateY(-10px); }
+  .hud-btn {
+    border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06);
+    color: #fff; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: 0.15s; white-space: nowrap;
+  }
+  .hud-btn:hover { background: rgba(255,255,255,0.16); }
+  .hud-btn.on { background: linear-gradient(135deg, #5865f2, #ec4899); border-color: transparent; }
+  .hud-btn.ai-on { background: linear-gradient(135deg, #0ea5e9, #38bdf8); border-color: transparent; color: #04131c; }
+
+  #scene-bar {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 50;
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(12,14,20,0.8); backdrop-filter: blur(14px);
+    padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12);
+    transition: opacity 0.25s ease;
+  }
+  body.custom-h5-active #scene-bar { display: none; }
+  .sc-dot {
+    width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06); color: var(--muted); font-size: 11px; font-weight: 700;
+    cursor: pointer; transition: 0.15s;
+  }
+  .sc-dot.active { background: #fff; color: #050608; border-color: #fff; }
+
+  /* ---------- IMPORT H5 & SCRIPT DRAWER ---------- */
+  #import-drawer {
+    position: absolute; top: 64px; right: 16px; z-index: 55;
+    width: min(410px, calc(100vw - 32px)); max-height: calc(100vh - 96px);
+    overflow-y: auto; display: none; flex-direction: column; gap: 14px;
+    background: rgba(13,15,22,0.95); backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.16); border-radius: 18px;
+    padding: 18px; box-shadow: 0 28px 80px rgba(0,0,0,0.8);
+  }
+  #import-drawer.open { display: flex; }
+  .dr-head { display: flex; justify-content: space-between; align-items: center; }
+  .dr-head h3 { font-size: 15px; font-weight: 700; }
+  .dr-close {
+    border: 0; background: rgba(255,255,255,0.1); color: #fff;
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 14px;
+  }
+  .drop-zone {
+    border: 1.5px dashed rgba(88,101,242,0.7); border-radius: 14px;
+    padding: 18px 14px; text-align: center; cursor: pointer;
+    background: rgba(88,101,242,0.08); transition: 0.2s;
+  }
+  .drop-zone.dragover { background: rgba(236,72,153,0.18); border-color: #ec4899; }
+  .drop-zone strong { display: block; font-size: 13px; margin-bottom: 4px; }
+  .drop-zone span { font-size: 11px; color: var(--muted); }
+  .dr-sec-title { font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; }
+  .url-row { display: flex; gap: 6px; }
+  .url-row input {
+    flex: 1; background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; color: #fff; font-size: 12px; outline: none;
+  }
+  .url-row input:focus { border-color: var(--accent); }
+  .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .preset-chip {
+    border: 1px solid var(--border); background: rgba(255,255,255,0.05);
+    color: #e2e8f0; font-size: 11px; padding: 5px 9px; border-radius: 8px; cursor: pointer;
+  }
+  .preset-chip:hover { background: rgba(88,101,242,0.28); border-color: var(--accent); }
+  .script-box {
+    width: 100%; height: 110px; resize: vertical;
+    background: rgba(0,0,0,0.45); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; color: #e2e8f0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.5;
+  }
+  .dr-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+  #toast {
+    position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 65;
+    background: rgba(15,18,26,0.94); color: #fff; font-size: 12px;
+    padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16);
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- LIVE IMPORTED H5 STAGE (BOTTOM INTERACTIVE LAYER) -->
+  <div id="custom-h5-layer">
+    <iframe id="h5-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-pointer-lock" title="Live Imported H5 Stage"></iframe>
+    <div id="h5-badge">
+      <span id="h5-name">Live H5</span>
+      <button type="button" id="btn-exit-h5">↩ 返回内置展示</button>
+    </div>
+  </div>
+
+  <!-- SCENE 0: Wake-Up -->
+  <section id="s0" class="scene active">
+    <div class="s0-tag">BESTPFP.COM · VOICE-DIRECTED STUDIO</div>
+  </section>
+
+  <!-- SCENE 1: 7 Staggered Strips -->
+  <section id="s1" class="scene">
+    <div class="s1-header">
+      <div class="s1-brand">BestPFP</div>
+      <div class="s1-meta">6,111+ Curated HD Avatars · 12 Themes<br>bestpfp.com · 100% Free &amp; No Watermark</div>
+    </div>
+    <div class="strips-7" id="strips-7"></div>
+  </section>
+
+  <!-- SCENE 2: Hero Expand + Layered Type -->
+  <section id="s2" class="scene">
+    <canvas id="s2-bg-cv" class="s2-bg" width="1280" height="720"></canvas>
+    <div class="s2-bigtype">MATCHING</div>
+    <div class="s2-fg-subject"><canvas id="s2-fg-cv" width="512" height="512"></canvas></div>
+    <div class="s2-caption">
+      <div>
+        <h3>双人配对情头</h3>
+        <p>470+ 成套光影对齐<br>800×800 高清无水印</p>
+      </div>
+      <div>
+        <h3>Matching PFPs</h3>
+        <p>Coordinated couple &amp; duo sets.<br>Tuned for 40px dark circles.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 3: Matching PFP Splitter Live Demo -->
+  <section id="s3" class="scene">
+    <div class="s3-grid">
+      <div class="s3-wide-box">
+        <canvas id="s3-split-cv" width="900" height="450"></canvas>
+      </div>
+      <div class="s3-discord-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:13px;color:#f2f3f5">Discord Dark-Mode Live Preview</strong>
+          <span style="font-size:11px;color:#949ba4">#1E1F22 · 512px PNG</span>
+        </div>
+        <div class="s3-rings">
+          <div class="s3-ring-item">
+            <div class="s3-ring" style="--c1:#5865f2;--c2:#818cf8"><canvas id="s3-l-cv" width="180" height="180"></canvas><span class="s3-online"></span></div>
+            <span style="font-size:12px;color:#b5bac1">Left PFP · 512px</span>
+          </div>
+          <div class="s3-ring-item">
+            <div class="s3-ring" style="--c1:#ec4899;--c2:#f472b6"><canvas id="s3-r-cv" width="180" height="180"></canvas><span class="s3-online"></span></div>
+            <span style="font-size:12px;color:#b5bac1">Right PFP · 512px</span>
+          </div>
+        </div>
+        <div class="s3-chat">
+          <div class="s3-msg"><canvas id="s3-c1-cv" width="80" height="80"></canvas><div><div class="s3-msg-name">Kuro</div><div class="s3-msg-txt">Our matching PFPs line up so clean!</div></div></div>
+          <div class="s3-msg"><canvas id="s3-c2-cv" width="80" height="80"></canvas><div><div class="s3-msg-name">Sora</div><div class="s3-msg-txt">Split in 2 seconds on bestpfp.com 🔥</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 4: High-Contrast Dark Cyber -->
+  <section id="s4" class="scene">
+    <div class="s4-bigtype">DISCORD</div>
+    <div class="s4-tower"><canvas id="s4-cv" width="512" height="512"></canvas></div>
+    <div class="s4-badges">
+      <div>
+        <div style="font-size:14px;font-weight:700">暗黑赛博 · 40px 锐利轮廓</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px">Cyberpunk &amp; Chiaroscuro · Zero muddy thumbnails</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 5: 3 Devices Mockup -->
+  <section id="s5" class="scene">
+    <div class="s5-title">三块屏幕，同一张头像 <span>One avatar, three screens · BestPFP</span></div>
+    <div class="devices-stage">
+      <div class="fold-duo pose-tent" id="fold-duo">
+        <div class="fold-half fold-left"><canvas id="s5-fold-l" width="400" height="420"></canvas></div>
+        <div class="fold-half fold-right"><canvas id="s5-fold-r" width="400" height="420"></canvas></div>
+        <div class="clock-overlay"><div class="clock-date">Wed Dec 23</div><div class="clock-time">9:41</div></div>
+      </div>
+      <div class="mac-frame">
+        <div class="mac-screen"><canvas id="s5-mac-cv" width="800" height="500"></canvas></div>
+      </div>
+      <div class="iphone-frame">
+        <div class="iphone-screen">
+          <canvas id="s5-ph-cv" width="320" height="680"></canvas>
+          <div class="clock-overlay" style="padding-top:22%"><div class="clock-date">Dec 23</div><div class="clock-time" style="font-size:28px">9:41</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 6: Aurora Glass + 3D Parallax Carousel -->
+  <section id="s6" class="scene">
+    <canvas id="aurora-cv" width="1280" height="720"></canvas>
+    <div class="s6-header">
+      <div class="s6-title-wrap">
+        <h2 id="s6-cat-zh">动漫精选 · Anime PFP</h2>
+        <p id="s6-cat-en">12 Curated Themes · 48 Long-Tail Sub-Collections</p>
+      </div>
+      <div class="s6-counter" id="s6-counter">01 / 12</div>
+    </div>
+    <div class="carousel-stage" id="carousel-stage"></div>
+  </section>
+
+  <!-- SCENE 7: 16 Strips + Calligraphy Finale -->
+  <section id="s7" class="scene">
+    <div class="strips-16" id="strips-16"></div>
+    <div class="s7-footer" id="s7-footer">
+      <div>
+        <h2>全站 6,111+ 高清精选头像</h2>
+        <p>bestpfp.com · Matching Splitter · Discord Preview · 100% Free</p>
+      </div>
+    </div>
+    <div class="calligraphy-wrap" id="calli-wrap">
+      <svg class="calligraphy-svg" viewBox="0 0 640 150" aria-label="BestPFP">
+        <path class="calli-path" d="M 45 115 L 65 30 C 105 22 128 36 122 56 C 117 72 95 76 72 75 C 108 75 130 92 122 112 C 113 130 76 125 45 115 M 148 92 C 165 92 188 84 190 70 C 192 58 176 56 164 66 C 150 78 152 108 176 112 C 192 114 205 104 214 94 M 256 64 C 244 54 224 60 222 72 C 220 86 254 88 252 104 C 250 116 230 120 216 112 M 286 34 L 274 106 C 272 116 282 120 296 110 M 262 62 L 304 58 M 338 115 L 356 30 C 392 24 416 38 410 62 C 404 82 376 86 346 84 M 436 115 L 454 30 L 502 28 M 446 74 L 488 72 M 526 115 L 544 30 C 580 24 604 38 598 62 C 592 82 564 86 534 84" />
+      </svg>
+      <div class="calli-sub">BESTPFP.COM &nbsp;|&nbsp; 6,111+ FREE HD AVATARS</div>
+    </div>
+  </section>
+
+  <!-- VOICE ORB + SUBTITLES (ALWAYS ON TOP, CLICK-THROUGH) -->
+  <div id="orb-layer" class="center-stage">
+    <canvas id="orb-cv" width="320" height="320"></canvas>
+    <div id="subtitles">
+      <div id="sub-zh">Hello? BestPFP Studio — 先来首 BGM，一镜到底！</div>
+      <div id="sub-en">Hello? BestPFP Studio — music first, one shot!</div>
+    </div>
+  </div>
+
+  <!-- OPTIONAL WEBCAM PIP -->
+  <div id="pip-box">
+    <video id="pip-video" autoplay muted playsinline></video>
+    <div id="pip-placeholder">📷 摄像头画中画<br>点击右上角开启</div>
+  </div>
+
+  <!-- DIRECTOR HUD -->
+  <div id="hud">
+    <button type="button" class="hud-btn on" id="btn-import">📂 导入 H5</button>
+    <button type="button" class="hud-btn on" id="btn-play">▶ 自动导演版</button>
+    <button type="button" class="hud-btn" id="btn-audio">🔊 节奏 BGM</button>
+    <button type="button" class="hud-btn" id="btn-mic">🎙️ 麦克风</button>
+    <button type="button" class="hud-btn" id="btn-cam">📷 摄像头</button>
+    <button type="button" class="hud-btn" id="btn-orb-mode">🟣 人声球</button>
+    <button type="button" class="hud-btn" id="btn-clean">🎬 录屏 (H)</button>
+  </div>
+
+  <!-- IMPORT H5 + CUSTOM SUBTITLE SCRIPT DRAWER -->
+  <aside id="import-drawer" aria-label="Import H5 and script panel">
+    <div class="dr-head">
+      <h3>📂 导入任意 H5 实时渲染（底部全屏交互）</h3>
+      <button type="button" class="dr-close" id="btn-close-drawer">✕</button>
+    </div>
+
+    <label class="drop-zone" id="h5-drop-zone">
+      <strong>点击选择或拖入本地 .html 单文件 H5</strong>
+      <span>直接通过 iframe srcdoc 本地实时渲染，支持鼠标/触控交互</span>
+      <input type="file" id="h5-file-in" accept=".html,.htm,text/html" hidden>
+    </label>
+
+    <div>
+      <div class="dr-sec-title">或直接加载线上 H5 地址（HTTPS）</div>
+      <div class="url-row">
+        <input type="url" id="h5-url-in" placeholder="https://bestpfp.com/tools/matching-pfp-splitter/">
+        <button type="button" class="hud-btn on" id="btn-load-url">加载</button>
+      </div>
+      <div class="preset-chips">
+        <button type="button" class="preset-chip" data-url="https://bestpfp.com/tools/matching-pfp-splitter/">情头切分器</button>
+        <button type="button" class="preset-chip" data-url="https://bestpfp.com/">BestPFP 首页</button>
+        <button type="button" class="preset-chip" data-url="https://bestpfp.com/sites/inkblade-duel/">Inkblade Duel</button>
+        <button type="button" class="preset-chip" data-url="https://bestpfp.com/sites/iphone-wallpaper-studio/">iPhone 壁纸工坊</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="dr-sec-title">自定义导演台词（每行格式：user 或 ai | 中文 | English）</div>
+      <textarea id="custom-script" class="script-box">user|Hello? 帮我把刚做好的 H5 拉出来实时演示一下！|Hello? Pull up my live H5 right now!
+ai|没问题！底层 H5 已实时挂载，支持直接交互。|On it! Your live H5 is mounted and interactive.
+user|放大看细节，直接现场操作一波！|Zoom in and let's test it live!
+ai|全部 60fps 丝滑响应，录屏可直接按 H 隐藏菜单。|Running smooth at 60fps — press H for clean capture.
+user|搞定！推到 Git 仓库并发布上线。|Awesome! Push to Git and deploy live.</textarea>
+      <div class="dr-actions" style="margin-top:8px">
+        <button type="button" class="hud-btn" id="btn-toggle-sub">💬 显示/隐藏字幕</button>
+        <button type="button" class="hud-btn on" id="btn-apply-script">应用台词 (Space 步进)</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- SCENE STEPPER (BUILT-IN MODE) -->
+  <div id="scene-bar" aria-label="Scene navigation">
+    <button type="button" class="sc-dot active" data-sc="0" title="0 唤醒">0</button>
+    <button type="button" class="sc-dot" data-sc="1" title="1 七条错落">1</button>
+    <button type="button" class="sc-dot" data-sc="2" title="2 MATCHING 分层">2</button>
+    <button type="button" class="sc-dot" data-sc="3" title="3 情头切分器">3</button>
+    <button type="button" class="sc-dot" data-sc="4" title="4 DISCORD 暗黑反差">4</button>
+    <button type="button" class="sc-dot" data-sc="5" title="5 三屏折叠形态">5</button>
+    <button type="button" class="sc-dot" data-sc="6" title="6 极光 3D 轮播">6</button>
+    <button type="button" class="sc-dot" data-sc="7" title="7 十六切片与手写收尾">7</button>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+(() => {
+  /* =====================================================================
+     1. PROCEDURAL HIGH-AESTHETIC AVATAR ENGINE (BUILT-IN SHOWCASE)
+     ===================================================================== */
+  const THEMES = [
+    { id: 'anime', zh: '动漫精选', en: 'Anime PFP', c1: '#1d1135', c2: '#ff4d8d', c3: '#38bdf8', motif: 'anime' },
+    { id: 'matching', zh: '双人情头', en: 'Matching PFP', c1: '#1b1e36', c2: '#ef4444', c3: '#f59e0b', motif: 'sunmoon' },
+    { id: 'discord', zh: 'Discord 暗黑', en: 'Discord PFP', c1: '#0b0e17', c2: '#5865f2', c3: '#22d3ee', motif: 'cyber' },
+    { id: 'cat', zh: '萌宠猫猫', en: 'Cat & Pet', c1: '#1e1915', c2: '#fb923c', c3: '#fde68a', motif: 'cat' },
+    { id: 'cyberpunk', zh: '工业赛博', en: 'Cyberpunk', c1: '#07090f', c2: '#ec4899', c3: '#06b6d4', motif: 'visor' },
+    { id: 'pixel', zh: '像素复古', en: 'Pixel Art', c1: '#0f172a', c2: '#22c55e', c3: '#a855f7', motif: 'pixel' },
+    { id: 'film', zh: '胶片美学', en: 'Film Aesthetic', c1: '#231c18', c2: '#d97706', c3: '#fcd34d', motif: 'film' },
+    { id: 'minimal', zh: '极简高级', en: 'Minimalist', c1: '#18181b', c2: '#e4e4e7', c3: '#71717a', motif: 'minimal' },
+    { id: 'clay', zh: '3D 黏土', en: '3D Clay', c1: '#1c1926', c2: '#f472b6', c3: '#60a5fa', motif: 'clay' },
+    { id: 'dark', zh: '暗黑光影', en: 'Dark Aesthetic', c1: '#09090b', c2: '#dc2626', c3: '#52525b', motif: 'moon' },
+    { id: 'peekaboo', zh: '探头视窗', en: 'Peekaboo', c1: '#111827', c2: '#34d399', c3: '#facc15', motif: 'peek' },
+    { id: 'steam', zh: 'Steam 方形', en: 'Steam PFP', c1: '#0b1120', c2: '#3b82f6', c3: '#f43f5e', motif: 'mecha' }
+  ];
+
+  function shade(hex, pct) {
+    const num = parseInt(hex.replace('#', ''), 16);
+    const r = Math.max(0, Math.min(255, (num >> 16) + pct));
+    const g = Math.max(0, Math.min(255, ((num >> 8) & 0xff) + pct));
+    const b = Math.max(0, Math.min(255, (num & 0xff) + pct));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function drawArt(cv, theme, variant = 0) {
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, theme.c1);
+    bg.addColorStop(0.55, shade(theme.c2, -45));
+    bg.addColorStop(1, '#050608');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const aura = ctx.createRadialGradient(w * (0.45 + variant * 0.1), h * 0.36, w * 0.04, w * 0.5, h * 0.5, w * 0.65);
+    aura.addColorStop(0, theme.c2 + 'bb'); aura.addColorStop(0.45, theme.c3 + '44'); aura.addColorStop(1, 'transparent');
+    ctx.fillStyle = aura; ctx.fillRect(0, 0, w, h);
+    const cx = w * 0.5, cy = h * 0.52, r = Math.min(w, h) * 0.34;
+    ctx.save();
+    if (theme.motif === 'sunmoon') {
+      ctx.beginPath(); ctx.arc(cx, cy - r * 0.25, r * 0.62, 0, Math.PI * 2);
+      ctx.fillStyle = variant % 2 === 0 ? '#ef4444' : '#f8fafc'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(w * 0.25, h * 0.58); ctx.lineTo(cx, h * 0.42); ctx.lineTo(w * 0.78, h * 0.6); ctx.lineTo(w, h); ctx.closePath();
+      ctx.fillStyle = '#0d1017'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx, h * 0.42); ctx.lineTo(cx - w * 0.09, h * 0.51); ctx.lineTo(cx - w * 0.02, h * 0.49); ctx.lineTo(cx + w * 0.04, h * 0.52); ctx.lineTo(cx + w * 0.1, h * 0.5); ctx.closePath();
+      ctx.fillStyle = '#f1f5f9'; ctx.fill();
+    } else if (theme.motif === 'cat') {
+      ctx.fillStyle = '#0a0b0e'; ctx.beginPath(); ctx.arc(cx, cy + r * 0.12, r * 0.68, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.58, cy - r * 0.22); ctx.lineTo(cx - r * 0.42, cy - r * 0.92); ctx.lineTo(cx - r * 0.05, cy - r * 0.45);
+      ctx.moveTo(cx + r * 0.58, cy - r * 0.22); ctx.lineTo(cx + r * 0.42, cy - r * 0.92); ctx.lineTo(cx + r * 0.05, cy - r * 0.45); ctx.fill();
+      ctx.fillStyle = theme.c3;
+      ctx.beginPath(); ctx.ellipse(cx - r * 0.24, cy + r * 0.04, r * 0.11, r * 0.15, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(cx + r * 0.24, cy + r * 0.04, r * 0.11, r * 0.15, 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#09090b'; ctx.fillRect(cx - r * 0.26, cy - r * 0.07, r * 0.04, r * 0.22); ctx.fillRect(cx + r * 0.22, cy - r * 0.07, r * 0.04, r * 0.22);
+    } else if (theme.motif === 'cyber' || theme.motif === 'visor') {
+      ctx.strokeStyle = theme.c3; ctx.lineWidth = Math.max(2, w * 0.008);
+      for (let i = 0; i < 6; i++) { ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(cx, cy, r * (0.65 + i * 0.18), 0, Math.PI * 2); ctx.stroke(); }
+      ctx.globalAlpha = 1; ctx.fillStyle = '#090b12'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2); ctx.fill();
+      const vg = ctx.createLinearGradient(cx - r * 0.5, cy, cx + r * 0.5, cy);
+      vg.addColorStop(0, theme.c2); vg.addColorStop(1, theme.c3);
+      ctx.fillStyle = vg; ctx.shadowColor = theme.c3; ctx.shadowBlur = 24;
+      ctx.fillRect(cx - r * 0.52, cy - r * 0.14, r * 1.04, r * 0.22); ctx.shadowBlur = 0;
+    } else if (theme.motif === 'pixel') {
+      const cell = Math.max(12, Math.floor(Math.min(w, h) / 14));
+      for (let y = 0; y < h; y += cell) {
+        for (let x = 0; x < w; x += cell) {
+          const d = Math.hypot(x + cell / 2 - cx, y + cell / 2 - cy);
+          if (d < r * 0.95 && ((Math.floor(x / cell) + Math.floor(y / cell) + variant) % 3 !== 0)) {
+            ctx.fillStyle = d < r * 0.45 ? theme.c2 : theme.c3; ctx.globalAlpha = 0.85;
+            ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.beginPath(); ctx.arc(cx, cy - r * 0.12, r * 0.72, 0, Math.PI * 2); ctx.fillStyle = theme.c2 + '33'; ctx.fill();
+      ctx.fillStyle = '#0b0d13'; ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.95, r * 0.85, r * 0.62, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy - r * 0.08, r * 0.46, 0, Math.PI * 2); ctx.fillStyle = '#11131b'; ctx.fill();
+      ctx.lineWidth = Math.max(3, w * 0.01); ctx.strokeStyle = theme.c3; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - r * 0.48, cy - r * 0.1);
+      ctx.quadraticCurveTo(cx, cy - r * 0.72, cx + r * 0.52, cy - r * 0.06);
+      ctx.quadraticCurveTo(cx + r * 0.1, cy - r * 0.32, cx - r * 0.48, cy - r * 0.1);
+      ctx.fillStyle = theme.c2; ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 1);
+  }
+
+  // Populate built-in scenes
+  const strips7El = document.getElementById('strips-7');
+  const staggers = [18, -12, 26, -18, 14, -8, 22];
+  THEMES.slice(0, 7).forEach((t, i) => {
+    const div = document.createElement('div');
+    div.className = 'strip-col';
+    div.style.setProperty('--stagger', staggers[i] + 'px');
+    div.style.transitionDelay = (i * 0.07) + 's';
+    div.innerHTML = `<canvas width="240" height="600"></canvas><span class="strip-num">0${i + 1}</span><span class="strip-label">${t.en}</span>`;
+    strips7El.appendChild(div);
+    drawArt(div.querySelector('canvas'), t, i);
+  });
+  drawArt(document.getElementById('s2-bg-cv'), THEMES[1], 0);
+  drawArt(document.getElementById('s2-fg-cv'), THEMES[1], 1);
+
+  const wideDuo = document.getElementById('s3-split-cv');
+  const wctx = wideDuo.getContext('2d');
+  const tmpL = document.createElement('canvas'); tmpL.width = 450; tmpL.height = 450;
+  const tmpR = document.createElement('canvas'); tmpR.width = 450; tmpR.height = 450;
+  drawArt(tmpL, THEMES[0], 0); drawArt(tmpR, THEMES[4], 1);
+  wctx.drawImage(tmpL, 0, 0); wctx.drawImage(tmpR, 450, 0);
+  wctx.strokeStyle = 'rgba(255,255,255,0.45)'; wctx.lineWidth = 2;
+  wctx.strokeRect(20, 20, 410, 410); wctx.strokeRect(470, 20, 410, 410);
+  wctx.beginPath(); wctx.arc(225, 225, 204, 0, Math.PI * 2); wctx.strokeStyle = '#5865f2'; wctx.lineWidth = 5; wctx.stroke();
+  wctx.beginPath(); wctx.arc(675, 225, 204, 0, Math.PI * 2); wctx.strokeStyle = '#ec4899'; wctx.lineWidth = 5; wctx.stroke();
+  ['s3-l-cv', 's3-c1-cv'].forEach((id) => { const c = document.getElementById(id); c.getContext('2d').drawImage(tmpL, 0, 0, c.width, c.height); });
+  ['s3-r-cv', 's3-c2-cv'].forEach((id) => { const c = document.getElementById(id); c.getContext('2d').drawImage(tmpR, 0, 0, c.width, c.height); });
+  drawArt(document.getElementById('s4-cv'), THEMES[2], 0);
+
+  function renderDeviceTheme(idx) {
+    const t = THEMES[idx % THEMES.length];
+    drawArt(document.getElementById('s5-mac-cv'), t, 0);
+    drawArt(document.getElementById('s5-fold-l'), t, 0);
+    drawArt(document.getElementById('s5-fold-r'), t, 0);
+    drawArt(document.getElementById('s5-ph-cv'), t, 1);
+  }
+  renderDeviceTheme(2);
+
+  const carouselEl = document.getElementById('carousel-stage');
+  const cards = THEMES.map((t, i) => {
+    const el = document.createElement('div');
+    el.className = 'c-card';
+    el.innerHTML = `<canvas width="560" height="350"></canvas><div class="c-card-tag">${t.zh} · ${t.en}</div>`;
+    carouselEl.appendChild(el);
+    drawArt(el.querySelector('canvas'), t, i);
+    return el;
+  });
+  let carouselIdx = 0;
+  function layoutCarousel(idx) {
+    carouselIdx = ((idx % cards.length) + cards.length) % cards.length;
+    const t = THEMES[carouselIdx];
+    document.getElementById('s6-cat-zh').textContent = `${t.zh} · ${t.en}`;
+    document.getElementById('s6-counter').textContent = `${String(carouselIdx + 1).padStart(2, '0')} / ${cards.length}`;
+    cards.forEach((c, i) => {
+      let diff = i - carouselIdx;
+      if (diff > cards.length / 2) diff -= cards.length;
+      if (diff < -cards.length / 2) diff += cards.length;
+      const abs = Math.abs(diff);
+      c.style.transform = `translateX(${diff * 62}%) translateZ(${-abs * 180}px) rotateY(${diff * -18}deg) scale(${Math.max(0.68, 1 - abs * 0.12)})`;
+      c.style.opacity = abs > 2 ? 0 : (1 - abs * 0.3);
+      c.style.zIndex = 20 - abs;
+      c.style.filter = abs === 0 ? 'brightness(1.05)' : 'brightness(0.55)';
+    });
+  }
+  layoutCarousel(0);
+
+  const strips16El = document.getElementById('strips-16');
+  for (let i = 0; i < 16; i++) {
+    const cv = document.createElement('canvas'); cv.width = 120; cv.height = 560;
+    strips16El.appendChild(cv); drawArt(cv, THEMES[i % THEMES.length], i % 3);
+  }
+
+  /* =====================================================================
+     2. AURORA + DUAL-STATE VOICE ORB + SYNTH FUNK BGM
+     ===================================================================== */
+  const auroraCv = document.getElementById('aurora-cv');
+  const actx = auroraCv.getContext('2d');
+  function drawAurora(t) {
+    const w = auroraCv.width, h = auroraCv.height;
+    actx.clearRect(0, 0, w, h);
+    for (let i = 0; i < 9; i++) {
+      const x = w * (0.1 + i * 0.1) + Math.sin(t * 0.0012 + i) * 35;
+      const beamH = h * (0.35 + 0.18 * Math.sin(t * 0.0018 + i * 1.4));
+      const g = actx.createLinearGradient(x, h * 0.72, x, h * 0.72 - beamH);
+      g.addColorStop(0, 'rgba(34,197,94,0.42)'); g.addColorStop(0.5, 'rgba(56,189,248,0.18)'); g.addColorStop(1, 'transparent');
+      actx.fillStyle = g; actx.fillRect(x - 36, h * 0.72 - beamH, 72, beamH);
+    }
+  }
+
+  const orbCv = document.getElementById('orb-cv');
+  const octx = orbCv.getContext('2d');
+  let orbSpeaker = 'user', micAnalyser = null, micData = null;
+
+  function drawOrb(t) {
+    const w = orbCv.width, h = orbCv.height, cx = w / 2, cy = h / 2, R = w * 0.34;
+    octx.clearRect(0, 0, w, h);
+    let amp = 0.25 + 0.22 * Math.abs(Math.sin(t * 0.007)) + 0.14 * Math.abs(Math.sin(t * 0.017));
+    if (micAnalyser && orbSpeaker === 'user') {
+      micAnalyser.getByteTimeDomainData(micData);
+      let sum = 0;
+      for (let i = 0; i < micData.length; i++) { const v = (micData[i] - 128) / 128; sum += v * v; }
+      amp = Math.min(1.2, Math.sqrt(sum / micData.length) * 4.5 + 0.08);
+    }
+    const rim = octx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R);
+    if (orbSpeaker === 'user') {
+      rim.addColorStop(0, 'rgba(232,121,249,0.22)'); rim.addColorStop(0.75, 'rgba(139,92,246,0.14)'); rim.addColorStop(1, 'rgba(255,255,255,0.26)');
+    } else {
+      rim.addColorStop(0, 'rgba(125,211,252,0.58)'); rim.addColorStop(0.65, 'rgba(37,99,235,0.42)'); rim.addColorStop(1, 'rgba(56,189,248,0.65)');
+    }
+    octx.save(); octx.beginPath(); octx.arc(cx, cy, R, 0, Math.PI * 2); octx.fillStyle = rim; octx.fill(); octx.clip();
+    const colors = orbSpeaker === 'user' ? ['#f472b6', '#c084fc', '#fb923c', '#ffffff'] : ['#38bdf8', '#60a5fa', '#22d3ee', '#ffffff'];
+    octx.globalCompositeOperation = 'lighter';
+    colors.forEach((col, k) => {
+      octx.beginPath();
+      const freq = 0.022 + k * 0.007, speed = 0.0045 + k * 0.0018;
+      const maxH = R * (orbSpeaker === 'user' ? (0.14 + amp * 0.42) : (0.28 + amp * 0.48));
+      for (let x = cx - R; x <= cx + R; x += 4) {
+        const norm = (x - cx) / R, env = Math.max(0, 1 - norm * norm);
+        const y = cy + Math.sin(x * freq + t * speed + k * 1.4) * maxH * env;
+        if (x === cx - R) octx.moveTo(x, y); else octx.lineTo(x, y);
+      }
+      octx.strokeStyle = col; octx.lineWidth = k === 3 ? 2.5 : 5.5;
+      octx.shadowColor = col; octx.shadowBlur = 18; octx.stroke();
+    });
+    octx.restore();
+  }
+
+  let audioCtx = null, bgmOn = false, bgmTimer = null, beatStep = 0;
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playChime(freq1 = 587, freq2 = 880) {
+    if (!bgmOn) return;
+    ensureAudio();
+    const now = audioCtx.currentTime;
+    [freq1, freq2].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(f, now + i * 0.09);
+      g.gain.setValueAtTime(0.001, now + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.09, now + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.09 + 0.35);
+      o.connect(g).connect(audioCtx.destination); o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.38);
+    });
+  }
+  function playBeatStep() {
+    if (!bgmOn || !audioCtx) return;
+    const now = audioCtx.currentTime, step = beatStep % 8;
+    if (step === 0 || step === 3 || step === 4) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+      g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.15);
+    }
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.03, audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / 180);
+    const n = audioCtx.createBufferSource(), ng = audioCtx.createGain();
+    n.buffer = buf; ng.gain.value = step % 2 === 1 ? 0.05 : 0.02;
+    n.connect(ng).connect(audioCtx.destination); n.start(now);
+    const bassNotes = [110, 0, 130.8, 146.8, 110, 0, 164.8, 146.8];
+    const f = bassNotes[step];
+    if (f) {
+      const bo = audioCtx.createOscillator(), bg = audioCtx.createGain();
+      bo.type = 'triangle'; bo.frequency.setValueAtTime(f, now);
+      bg.gain.setValueAtTime(0.08, now); bg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      bo.connect(bg).connect(audioCtx.destination); bo.start(now); bo.stop(now + 0.19);
+    }
+    beatStep++;
+  }
+  function setBgm(on) {
+    bgmOn = on; document.getElementById('btn-audio').classList.toggle('on', on);
+    if (on) { ensureAudio(); if (bgmTimer) clearInterval(bgmTimer); bgmTimer = setInterval(playBeatStep, 230); }
+    else if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  }
+
+  /* =====================================================================
+     3. DIRECTOR TIMELINE + LIVE IMPORTED H5 ENGINE
+     ===================================================================== */
+  const BUILTIN_SCRIPT = [
+    { sc: 0, dur: 4200, who: 'user', zh: 'Hello? BestPFP Studio — 先来首 BGM，一镜到底！', en: 'Hello? BestPFP Studio — music first, one shot!' },
+    { sc: 0, dur: 2200, who: 'ai', zh: '没问题！6,111 张高清头像已就绪。', en: 'On it! 6,111 curated HD avatars ready.' },
+    { sc: 1, dur: 4400, who: 'user', zh: '七条错落，把最火的 Matching 情头展开！', en: 'Seven staggered strips — expand Matching PFP!' },
+    { sc: 2, dur: 3800, who: 'user', zh: '红色大字 MATCHING，前后做分层，拉开景深！', en: 'Big red MATCHING type — layered behind the subject!' },
+    { sc: 2, dur: 1800, who: 'ai', zh: '好呀！景深与圆框安全区已对齐。', en: 'Sure! Depth and circular safe zone locked.' },
+    { sc: 3, dur: 4800, who: 'user', zh: '一张横图直接切两张情头，顺便预览 Discord 深色聊天！', en: 'Split one wide artwork into 2 Discord dark-mode duo PFPs!' },
+    { sc: 4, dur: 4000, who: 'user', zh: '再来个震撼的反差——暗黑赛博，大字升起穿插！', en: 'Something bolder! Cyberpunk dark mode — raise the type!' },
+    { sc: 5, dur: 3200, who: 'user', zh: '招牌动作！镜头拉远缩进 Mac，折叠屏立起！', en: 'Signature move! Zoom out into Mac, stand up iPhone Duo!' },
+    { sc: 5, dur: 2600, who: 'ai', zh: '马上转！三屏同步切换中…', en: 'Turning now! Syncing all three screens…', action: 'pose-flat' },
+    { sc: 5, dur: 2800, who: 'user', zh: '再换个形态，转！转！', en: 'Change the pose — rotate, rotate!', action: 'pose-stand' },
+    { sc: 6, dur: 6600, who: 'user', zh: '背景压暗，极光流动，3D 视差加速滚动——跟着节拍，停！', en: 'Dim background, flowing aurora, 3D parallax swipe on the beat — stop!' },
+    { sc: 7, dur: 3200, who: 'user', zh: '十六条切片等宽对齐，最后来个 BestPFP 收尾！', en: 'Sixteen equal-width strips — finish with BestPFP!' },
+    { sc: 7, dur: 3600, who: 'ai', zh: '搞定！已推到 Git 仓库并同步线上 bestpfp.com。', en: 'Done! Pushed to Git & deployed live to bestpfp.com.', action: 'calligraphy' }
+  ];
+
+  let customH5Active = false;
+  let customLines = [];
+  let customIdx = 0;
+  let currentScene = 0, scriptIdx = 0, autoPlaying = true, stepTimer = null, carouselTimer = null;
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  function setOrbMode(who) {
+    orbSpeaker = who;
+    const btn = document.getElementById('btn-orb-mode');
+    btn.classList.toggle('ai-on', who === 'ai');
+    btn.textContent = who === 'ai' ? '🔵 AI 回复球' : '🟣 人声球';
+  }
+
+  function parseCustomScript() {
+    const raw = document.getElementById('custom-script').value.trim();
+    const lines = raw.split('\n').map((ln) => {
+      const parts = ln.split('|').map((s) => s.trim());
+      if (parts.length < 2) return null;
+      return {
+        who: parts[0].toLowerCase() === 'ai' ? 'ai' : 'user',
+        zh: parts[1] || '',
+        en: parts[2] || ''
+      };
+    }).filter(Boolean);
+    customLines = lines.length ? lines : [{ who: 'user', zh: 'H5 已实时加载', en: 'Live H5 loaded' }];
+  }
+  parseCustomScript();
+
+  function runCustomSubtitle(idx) {
+    if (stepTimer) clearTimeout(stepTimer);
+    customIdx = ((idx % customLines.length) + customLines.length) % customLines.length;
+    const item = customLines[customIdx];
+    setOrbMode(item.who);
+    document.getElementById('sub-zh').textContent = item.zh;
+    document.getElementById('sub-en').textContent = item.en;
+    document.getElementById('orb-layer').classList.remove('center-stage');
+    if (autoPlaying) {
+      stepTimer = setTimeout(() => runCustomSubtitle(customIdx + 1), 3600);
+    }
+  }
+
+  function enterCustomH5Mode(label) {
+    customH5Active = true;
+    document.body.classList.add('custom-h5-active');
+    document.getElementById('h5-name').textContent = `Live H5 · ${label}`;
+    document.getElementById('import-drawer').classList.remove('open');
+    if (carouselTimer) { clearInterval(carouselTimer); carouselTimer = null; }
+    parseCustomScript();
+    runCustomSubtitle(0);
+    showToast(`已实时加载底层 H5：${label}（可直接交互）`);
+  }
+
+  function exitCustomH5Mode() {
+    customH5Active = false;
+    document.body.classList.remove('custom-h5-active');
+    const frame = document.getElementById('h5-frame');
+    frame.removeAttribute('srcdoc');
+    frame.removeAttribute('src');
+    runScriptStep(0);
+    showToast('已切回内置 BestPFP 8 幕展示');
+  }
+
+  function loadHtmlFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const frame = document.getElementById('h5-frame');
+      frame.removeAttribute('src');
+      frame.srcdoc = ev.target.result;
+      enterCustomH5Mode(file.name);
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function loadH5Url(url) {
+    const clean = (url || '').trim();
+    if (!clean.startsWith('https://')) {
+      showToast('请输入以 https:// 开头的线上 H5 地址，或直接导入本地 .html 文件');
+      return;
+    }
+    const frame = document.getElementById('h5-frame');
+    frame.removeAttribute('srcdoc');
+    frame.src = clean;
+    const shortName = clean.replace(/^https?:\/\//, '').slice(0, 34);
+    enterCustomH5Mode(shortName);
+  }
+
+  function activateScene(sc, action = null) {
+    currentScene = sc;
+    document.querySelectorAll('.scene').forEach((el, i) => el.classList.toggle('active', i === sc));
+    document.querySelectorAll('.sc-dot').forEach((d, i) => d.classList.toggle('active', i === sc));
+    document.getElementById('orb-layer').classList.toggle('center-stage', sc === 0 && !customH5Active);
+
+    if (carouselTimer) { clearInterval(carouselTimer); carouselTimer = null; }
+    const foldEl = document.getElementById('fold-duo');
+    if (sc === 5) {
+      if (action === 'pose-flat') { foldEl.className = 'fold-duo pose-flat'; renderDeviceTheme(0); }
+      else if (action === 'pose-stand') { foldEl.className = 'fold-duo pose-stand'; renderDeviceTheme(1); }
+      else { foldEl.className = 'fold-duo pose-tent'; renderDeviceTheme(2); }
+    }
+    if (sc === 6) {
+      let ticks = 0;
+      carouselTimer = setInterval(() => {
+        ticks++; layoutCarousel(carouselIdx + 1);
+        if (ticks > 9) { clearInterval(carouselTimer); carouselTimer = null; }
+      }, 520);
+    }
+    const strips16 = document.getElementById('strips-16');
+    const s7Foot = document.getElementById('s7-footer');
+    const calli = document.getElementById('calli-wrap');
+    if (sc === 7) {
+      const showCalli = action === 'calligraphy';
+      strips16.classList.toggle('fade-out', showCalli);
+      s7Foot.classList.toggle('fade-out', showCalli);
+      calli.classList.toggle('show', showCalli);
+      if (showCalli) playChime(660, 990);
+    } else {
+      strips16.classList.remove('fade-out'); s7Foot.classList.remove('fade-out'); calli.classList.remove('show');
+    }
+  }
+
+  function runScriptStep(idx) {
+    if (customH5Active) { runCustomSubtitle(idx); return; }
+    if (stepTimer) clearTimeout(stepTimer);
+    scriptIdx = ((idx % BUILTIN_SCRIPT.length) + BUILTIN_SCRIPT.length) % BUILTIN_SCRIPT.length;
+    const step = BUILTIN_SCRIPT[scriptIdx];
+    setOrbMode(step.who);
+    document.getElementById('sub-zh').textContent = step.zh;
+    document.getElementById('sub-en').textContent = step.en;
+    activateScene(step.sc, step.action || null);
+    if (autoPlaying) {
+      stepTimer = setTimeout(() => runScriptStep(scriptIdx + 1), step.dur);
+    }
+  }
+
+  /* =====================================================================
+     4. UI EVENTS (IMPORT DRAWER, DRAG & DROP, URL PRESETS, CONTROLS)
+     ===================================================================== */
+  const drawer = document.getElementById('import-drawer');
+  document.getElementById('btn-import').addEventListener('click', () => drawer.classList.toggle('open'));
+  document.getElementById('btn-close-drawer').addEventListener('click', () => drawer.classList.remove('open'));
+  document.getElementById('btn-exit-h5').addEventListener('click', exitCustomH5Mode);
+
+  const dropZone = document.getElementById('h5-drop-zone');
+  document.getElementById('h5-file-in').addEventListener('change', (e) => loadHtmlFile(e.target.files[0]));
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault(); dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) loadHtmlFile(e.dataTransfer.files[0]);
+  });
+
+  document.getElementById('btn-load-url').addEventListener('click', () => loadH5Url(document.getElementById('h5-url-in').value));
+  document.querySelectorAll('.preset-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.getElementById('h5-url-in').value = chip.dataset.url;
+      loadH5Url(chip.dataset.url);
+    });
+  });
+
+  document.getElementById('btn-apply-script').addEventListener('click', () => {
+    parseCustomScript();
+    if (customH5Active) runCustomSubtitle(0);
+    drawer.classList.remove('open');
+    showToast('自定义台词已更新（按 Space 切换下一句）');
+  });
+  document.getElementById('btn-toggle-sub').addEventListener('click', () => {
+    document.getElementById('subtitles').classList.toggle('hidden');
+  });
+
+  document.getElementById('btn-play').addEventListener('click', () => {
+    autoPlaying = !autoPlaying;
+    const btn = document.getElementById('btn-play');
+    btn.classList.toggle('on', autoPlaying);
+    btn.textContent = autoPlaying ? '▶ 自动导演版' : '⏸ 手动步进 (Space)';
+    if (autoPlaying) {
+      if (customH5Active) runCustomSubtitle(customIdx);
+      else runScriptStep(scriptIdx);
+    } else if (stepTimer) clearTimeout(stepTimer);
+  });
+
+  document.getElementById('btn-audio').addEventListener('click', () => {
+    setBgm(!bgmOn);
+    showToast(bgmOn ? 'Funk 节奏 BGM 已开启' : '音频已静音');
+  });
+
+  document.getElementById('btn-orb-mode').addEventListener('click', () => {
+    setOrbMode(orbSpeaker === 'user' ? 'ai' : 'user');
+  });
+
+  document.getElementById('btn-clean').addEventListener('click', () => {
+    document.body.classList.toggle('clean-mode');
+    drawer.classList.remove('open');
+    if (document.body.classList.contains('clean-mode')) showToast('已进入纯净录屏模式，按 H 恢复控制栏');
+  });
+
+  document.getElementById('btn-mic').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-mic');
+    if (micAnalyser) { micAnalyser = null; btn.classList.remove('on'); showToast('已关闭麦克风驱动'); return; }
+    try {
+      ensureAudio();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const src = audioCtx.createMediaStreamSource(stream);
+      micAnalyser = audioCtx.createAnalyser(); micAnalyser.fftSize = 256;
+      micData = new Uint8Array(micAnalyser.frequencyBinCount);
+      src.connect(micAnalyser); setOrbMode('user'); btn.classList.add('on');
+      showToast('麦克风已连接：对着说话即可驱动光球波形');
+    } catch (e) {
+      showToast('当前预览未授予麦克风权限，已使用模拟声波');
+    }
+  });
+
+  document.getElementById('btn-cam').addEventListener('click', async () => {
+    const box = document.getElementById('pip-box');
+    const vid = document.getElementById('pip-video');
+    const ph = document.getElementById('pip-placeholder');
+    const btn = document.getElementById('btn-cam');
+    if (box.classList.contains('show')) {
+      box.classList.remove('show'); btn.classList.remove('on');
+      if (vid.srcObject) { vid.srcObject.getTracks().forEach((tr) => tr.stop()); vid.srcObject = null; }
+      return;
+    }
+    box.classList.add('show'); btn.classList.add('on');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+      vid.srcObject = stream; ph.style.display = 'none';
+    } catch (e) {
+      ph.style.display = 'block';
+      showToast('已打开左下角画中画框（本地浏览器可接入真实摄像头）');
+    }
+  });
+
+  document.querySelectorAll('.sc-dot').forEach((d) => {
+    d.addEventListener('click', () => {
+      const targetSc = parseInt(d.dataset.sc, 10);
+      const found = BUILTIN_SCRIPT.findIndex((s) => s.sc === targetSc);
+      if (found >= 0) runScriptStep(found);
+    });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement && (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT')) return;
+    if (e.code === 'Space' || e.code === 'ArrowRight') {
+      e.preventDefault();
+      if (customH5Active) runCustomSubtitle(customIdx + 1);
+      else runScriptStep(scriptIdx + 1);
+    } else if (e.code === 'ArrowLeft') {
+      if (customH5Active) runCustomSubtitle(customIdx - 1);
+      else runScriptStep(scriptIdx - 1);
+    } else if (e.key === 'h' || e.key === 'H') {
+      document.body.classList.toggle('clean-mode');
+      drawer.classList.remove('open');
+    } else if (e.key === 'm' || e.key === 'M') {
+      setOrbMode(orbSpeaker === 'user' ? 'ai' : 'user');
+    }
+  });
+
+  function loop(t) {
+    drawOrb(t);
+    if (currentScene === 6 && !customH5Active) drawAurora(t);
+    requestAnimationFrame(loop);
+  }
+  window.onload = () => {
+    runScriptStep(0);
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>

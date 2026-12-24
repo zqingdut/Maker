@@ -5,6 +5,16 @@
 (function () {
   const HUB_WORKS = [
     {
+    id: "voice-h5-studio",
+    date: "2026-12-23",
+    category: "tool",
+    title: "Voice H5 Studio · 语音交互演示工坊",
+    titleEn: "Voice H5 Studio",
+    desc: "一镜到底语音交互风格 H5 展示与录屏工坊：内置 BestPFP 8 幕卡点转场与双态音频光球，支持拖入本地 .html 或加载线上 H5 实时渲染、自定义导演台词、摄像头 PiP 与纯净录屏模式。",
+    url: "https://bestpfp.com/sites/voice-h5-studio/",
+    tags: ["H5", "Canvas", "Voice Orb", "BestPFP", "Demo"]
+  },
+  {
       id: 'inkblade-duel',
       num: '00',
       title: '墨影双锋 · INKBLADE DUEL',
