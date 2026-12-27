@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>墨影双锋 · INKBLADE DUEL — Demo2Game 线稿动作版</title>
+<title>墨影双锋 · INKBLADE DUEL V5 — Demo2Game 拼刀处决版</title>
 <style>
   :root {
     --paper: #F5F2EB;
@@ -1062,16 +1062,20 @@
     maxCombo: 0,
     totalDodges: 0,
     totalShatters: 0,
+    totalParries: 0,
+    totalExecutions: 0,
     bossClears: 0,
     bestWave: 1
   };
   function migrateSave(raw) {
     if (!raw || typeof raw !== 'object') return { ...DEFAULT_SAVE };
-    const d = raw.schemaVersion === 1 && raw.data && typeof raw.data === 'object' ? raw.data : raw;
+    const d = (raw.schemaVersion >= 1) && raw.data && typeof raw.data === 'object' ? raw.data : raw;
     return {
       maxCombo: Math.max(0, Number(d.maxCombo) || 0),
       totalDodges: Math.max(0, Number(d.totalDodges) || 0),
       totalShatters: Math.max(0, Number(d.totalShatters) || 0),
+      totalParries: Math.max(0, Number(d.totalParries) || 0),
+      totalExecutions: Math.max(0, Number(d.totalExecutions) || 0),
       bossClears: Math.max(0, Number(d.bossClears) || 0),
       bestWave: Math.max(1, Number(d.bestWave) || 1)
     };
@@ -1087,7 +1091,7 @@
   function persistSave(data) {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        schemaVersion: 1,
+        schemaVersion: 2,
         updatedAt: Date.now(),
         data
       }));
@@ -1312,6 +1316,31 @@
         noiseBurst(0.22, 920, 2.2, 0.22);
         tone(310, 540, 0.22, 0.14, 'sawtooth');
       },
+      parryClash() {
+        // V5 Metallic Sword-Clash: inharmonic bell partials + crisp steel transient
+        noiseBurst(0.09, 3400, 2.4, 0.30, 'highpass');
+        tone(1820, 1560, 0.24, 0.20, 'sine');
+        tone(2790, 2240, 0.20, 0.14, 'triangle');
+        tone(4120, 3180, 0.14, 0.09, 'sine');
+      },
+      executionCut() {
+        // V5 Ink Execution Finisher: deep sub-taiko drop + razor sheath + koto fifth
+        tone(110, 36, 0.48, 0.38, 'sine');
+        noiseBurst(0.28, 1280, 1.3, 0.30, 'bandpass');
+        setTimeout(() => {
+          tone(2240, 920, 0.16, 0.16, 'sawtooth');
+          tone(587.33, 880, 0.34, 0.15, 'triangle');
+        }, 90);
+      },
+      propBreak(isLantern) {
+        if (isLantern) {
+          noiseBurst(0.22, 1650, 1.4, 0.24, 'bandpass');
+          tone(360, 110, 0.22, 0.18, 'sawtooth');
+        } else {
+          noiseBurst(0.11, 2200, 1.9, 0.16, 'bandpass');
+          tone(520, 240, 0.09, 0.10, 'triangle');
+        }
+      },
       ultimate() {
         tone(120, 38, 0.56, 0.38, 'sine');
         noiseBurst(0.45, 760, 0.9, 0.32);
@@ -1401,23 +1430,29 @@
   const joy = { active: false, pointerId: null, originX: 86, originY: 480, x: 0, y: 0, maxR: 46 };
   const mouse = { x: 480, y: 300, active: false };
 
-  // Pillar 8: 130ms Input Buffer
+  // Pillar 8: 140ms Input Buffer + Rolling Frame Telemetry
   const inputBuffer = { action: null, expires: 0 };
   function bufferAction(action) {
     inputBuffer.action = action;
-    inputBuffer.expires = performance.now() + 130;
+    inputBuffer.expires = performance.now() + 140;
   }
+  const frameDeltas = [];
+  window.__D2G_METRICS__ = { frames: 0, medianMs: 16.7, p95Ms: 16.7, worstMs: 16.7, errors: 0 };
 
   let G = null;
   let hudCache = {};
 
   function buildArenaProps() {
-    // Pillar 5: 2.5D Foreground Occlusion Pillars (Torii posts + bamboo clusters, Y-sorted!)
+    // Pillar 5 + V5 Destructible Props: Torii posts, sliceable bamboo stalks, and flammable crimson lanterns!
     return [
-      { type: 'torii', x: Math.max(76, W * 0.12), y: H * 0.34, h: 120 },
-      { type: 'torii', x: Math.min(W - 76, W * 0.88), y: H * 0.34, h: 120 },
-      { type: 'bamboo', x: Math.max(58, W * 0.09), y: H * 0.78, h: 105 },
-      { type: 'bamboo', x: Math.min(W - 58, W * 0.91), y: H * 0.78, h: 105 }
+      { type: 'torii', x: Math.max(76, W * 0.12), y: H * 0.34, h: 120, cut: false },
+      { type: 'torii', x: Math.min(W - 76, W * 0.88), y: H * 0.34, h: 120, cut: false },
+      { type: 'bamboo', x: Math.max(58, W * 0.09), y: H * 0.78, h: 105, cut: false },
+      { type: 'bamboo', x: Math.min(W - 58, W * 0.91), y: H * 0.78, h: 105, cut: false },
+      { type: 'bamboo', x: W * 0.24, y: H * 0.26, h: 92, cut: false },
+      { type: 'bamboo', x: W * 0.76, y: H * 0.26, h: 92, cut: false },
+      { type: 'lantern', x: W * 0.33, y: H * 0.42, h: 58, cut: false },
+      { type: 'lantern', x: W * 0.67, y: H * 0.66, h: 58, cut: false }
     ];
   }
 
@@ -1442,10 +1477,17 @@
       maxCombo: 0,
       comboTimer: 0,
       perfectDodges: 0,
+      parries: 0,
+      executions: 0,
+      bambooCut: 0,
+      lanternsBroken: 0,
       shatters: 0,
       kills: 0,
       wave: 1,
       finished: false,
+      execSplitLine: null,
+      debris: [],
+      emberPools: [],
 
       props: buildArenaProps(),
       petals: Array.from({ length: 18 }, () => ({
@@ -1486,6 +1528,8 @@
         comboResetTimer: 0,
         dodgeTimer: 0,
         dodgeCd: 0,
+        parryWindow: 0,
+        ribbon: Array.from({ length: 6 }, () => ({ x: W * 0.28, y: H * 0.56 })),
         skillCd: 0,
         skill2Cd: 0,
         skill3Cd: 0,
@@ -1545,18 +1589,22 @@
       x, y, vx: 0, vy: 0,
       facing: Math.PI,
       radius: 24,
-      hp: 360,
-      maxHp: 360,
+      hp: 410,
+      maxHp: 410,
       phase: 1,
       inkMarks: 0,
       stagger: 0,
       maxStagger: 100,
+      executable: 0,
+      burnTimer: 0,
       stunTimer: 0,
       aiState: 'stalk',
-      aiTimer: 0.75,
+      aiTimer: 0.72,
+      telegraphType: 'gold',
       telegraphAngle: Math.PI,
-      telegraphLen: heroId === 'ronin' ? 172 : 200,
+      telegraphLen: heroId === 'ronin' ? 178 : 206,
       burstLeft: 1,
+      afterimages: [],
       hurtTimer: 0,
       squash: 0,
       animPhase: 0
@@ -1573,14 +1621,17 @@
       x, y, vx: 0, vy: 0,
       facing: 0,
       radius: isShield ? 21 : 16,
-      hp: isShield ? 98 : (isSniper ? 44 : 50),
-      maxHp: isShield ? 98 : (isSniper ? 44 : 50),
+      hp: isShield ? 118 : (isSniper ? 54 : 68),
+      maxHp: isShield ? 118 : (isSniper ? 54 : 68),
       inkMarks: 0,
       stagger: 0,
-      maxStagger: isShield ? 60 : 40,
+      maxStagger: isShield ? 64 : 44,
+      executable: 0,
+      burnTimer: 0,
       stunTimer: 0,
       aiState: 'stalk',
       aiTimer: 0.55 + Math.random() * 0.65,
+      telegraphType: isShield ? 'red' : 'gold',
       telegraphAngle: 0,
       telegraphLen: isSniper ? 340 : (isShield ? 105 : 85),
       hurtTimer: 0,
@@ -1624,8 +1675,43 @@
 
   // --- Multi-Layer VFX Helpers ---
   function addStain(state, x, y, r, color) {
-    state.stains.push({ x, y, r, color: color || 'rgba(17,19,23,0.12)', seed: Math.random() * 10 });
-    if (state.stains.length > 75) state.stains.shift();
+    state.stains.push({ x, y, r, curR: r * 0.35, age: 0, color: color || 'rgba(17,19,23,0.12)', seed: Math.random() * 10 });
+    if (state.stains.length > 48) state.stains.shift();
+  }
+  function slicePropsAt(state, x, y, radius, ang) {
+    if (!state || !state.props) return;
+    for (const pr of state.props) {
+      if (pr.cut || pr.type === 'torii') continue;
+      if (Math.hypot(pr.x - x, pr.y - y) <= radius + 28) {
+        pr.cut = true;
+        if (pr.type === 'bamboo') {
+          state.bambooCut++;
+          state.player.ink = Math.min(100, state.player.ink + 10);
+          AudioFX.propBreak(false);
+          addInkBurst(state, pr.x, pr.y - 36, 12, '#111317', 210);
+          for (let k = 0; k < 3; k++) {
+            state.debris.push({
+              x: pr.x + (k - 1) * 7, y: pr.y - 24 - k * 24,
+              vx: Math.cos(ang) * (110 + k * 45) + (Math.random() - 0.5) * 60,
+              vy: -90 - k * 35,
+              rot: Math.random() * 3, vrot: (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 4),
+              len: 26, life: 1.6, maxLife: 1.6, color: '#111317'
+            });
+          }
+          if (state.debris.length > 28) state.debris.splice(0, state.debris.length - 28);
+          addCallout(state, pr.x, pr.y - 44, '斷竹 +10墨', '#2F5E48', 16);
+        } else if (pr.type === 'lantern') {
+          state.lanternsBroken++;
+          AudioFX.propBreak(true);
+          state.shake = Math.max(state.shake, 9);
+          addRing(state, pr.x, pr.y, 118, '#B8292F', 5, 0.32);
+          addInkBurst(state, pr.x, pr.y - 18, 22, '#B8292F', 280);
+          addStain(state, pr.x, pr.y, 46, 'rgba(184,41,47,0.18)');
+          state.emberPools.push({ x: pr.x, y: pr.y, r: 78, life: 6.5, maxLife: 6.5, tick: 0.1 });
+          addCallout(state, pr.x, pr.y - 48, '朱砂灯破 · 灼墨燃!!', '#B8292F', 22);
+        }
+      }
+    }
   }
 
   function addRing(state, x, y, maxR, color, width = 4, life = 0.28) {
@@ -1654,7 +1740,10 @@
   }
 
   function addSlash(state, x, y, angle, radius, arc, color, width, life = 0.22) {
-    state.slashes.push({ x, y, angle, radius, arc, color, width, life, maxLife: life });
+    state.slashes.push({ x, y, angle, radius, arc, color, width, life, maxLife: life, seed: Math.random() * 10 });
+    if (state.slashes.length > 24) state.slashes.shift();
+    if (state.particles.length > 140) state.particles.splice(0, state.particles.length - 140);
+    slicePropsAt(state, x + Math.cos(angle) * radius * 0.45, y + Math.sin(angle) * radius * 0.45, radius * 0.72, angle);
   }
 
   function addCallout(state, x, y, text, color = '#111317', size = 20) {
@@ -1705,6 +1794,105 @@
     const meta = HERO_META[p.heroId];
     const ang = getAimAngle(true);
     p.facing = ang;
+
+    // 0A. V5 Posture-Break Ink Execution: 「墨斬 · 絕殺!!」
+    let execTarget = null, execDist = 160;
+    for (const e of G.enemies) {
+      if (e.executable > 0) {
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d < execDist) { execDist = d; execTarget = e; }
+      }
+    }
+    if (execTarget) {
+      execTarget.executable = 0;
+      p.attackCd = 0.28;
+      p.attackTimer = 0.26;
+      p.swingDuration = 0.26;
+      p.swingTimer = 0.26;
+      p.swingDir = 1;
+      p.invuln = Math.max(p.invuln, 0.42);
+      p.squash = 0.36;
+      const sx0 = p.x, sy0 = p.y;
+      const eAng = Math.atan2(execTarget.y - p.y, execTarget.x - p.x);
+      p.facing = eAng;
+      const nx = Math.max(36, Math.min(W - 36, execTarget.x + Math.cos(eAng) * 68));
+      const ny = Math.max(76, Math.min(H - 64, execTarget.y + Math.sin(eAng) * 68));
+      for (let k = 0; k < 6; k++) {
+        const f = k / 6;
+        p.afterimages.push({ x: sx0 + (nx - sx0) * f, y: sy0 + (ny - sy0) * f, facing: eAng, life: 0.28 });
+      }
+      p.x = nx; p.y = ny;
+      G.executions++;
+      G.hitstop = 0.085;
+      G.slowMo = 0.24;
+      G.invertFlash = 0.14;
+      G.speedlines = 0.58;
+      G.shake = 15;
+      G.camZoom = 1.075;
+      G.execSplitLine = { x1: sx0, y1: sy0, x2: nx, y2: ny, life: 0.34, maxLife: 0.34 };
+      p.hp = Math.min(p.maxHp, p.hp + 12);
+      p.ink = Math.min(100, p.ink + 25);
+      addSlash(G, execTarget.x, execTarget.y, eAng, 132, 2.5, '#B8292F', 20, 0.32);
+      addRing(G, execTarget.x, execTarget.y, 148, '#B8292F', 6, 0.34);
+      addStar(G, execTarget.x, execTarget.y, 40, '#111317');
+      addInkBurst(G, execTarget.x, execTarget.y, 34, '#111317', 380);
+      addStain(G, execTarget.x, execTarget.y, 44, 'rgba(184,41,47,0.22)');
+      AudioFX.executionCut();
+      haptic([20, 26, 40]);
+      addCallout(G, execTarget.x, execTarget.y - 52, '墨斬 · 絕殺!!', '#B8292F', 30);
+      damageEnemy(execTarget, execTarget.isBoss ? 115 : execTarget.hp + 50, Math.cos(eAng), Math.sin(eAng), true, p.heroId, true);
+      return true;
+    }
+
+    // 0B. V5 Gold-Telegraph Sword Clash / Deflect: 「彈反 · 叮!!」 (including Sniper Needle Deflect!)
+    let parryTarget = null;
+    for (const e of G.enemies) {
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (e.telegraphType === 'gold' && (e.aiState === 'lunge' || (e.aiState === 'windup' && e.aiTimer < 0.36)) && d < e.telegraphLen + 36) {
+        parryTarget = e;
+        break;
+      }
+    }
+    let deflectedProj = false;
+    for (const pr of G.projectiles) {
+      if (!pr.reflected && Math.hypot(pr.x - p.x, pr.y - p.y) < 88) {
+        pr.reflected = true;
+        pr.vx = -pr.vx * 1.45;
+        pr.vy = -pr.vy * 1.45;
+        pr.angle = Math.atan2(pr.vy, pr.vx);
+        pr.life = 1.2;
+        deflectedProj = true;
+      }
+    }
+    if (parryTarget || deflectedProj) {
+      G.parries++;
+      p.attackCd = 0.16;
+      p.invuln = Math.max(p.invuln, 0.32);
+      p.parryWindow = 0.11;
+      p.ink = Math.min(100, p.ink + 22);
+      G.hitstop = Math.max(G.hitstop, 0.065);
+      G.shake = Math.max(G.shake, 11);
+      G.camZoom = Math.max(G.camZoom, 1.045);
+      G.speedlines = Math.max(G.speedlines, 0.35);
+      AudioFX.parryClash();
+      haptic([16, 18, 28]);
+      const cx = parryTarget ? (p.x + parryTarget.x) * 0.5 : p.x + Math.cos(ang) * 32;
+      const cy = parryTarget ? (p.y + parryTarget.y) * 0.5 : p.y + Math.sin(ang) * 32;
+      addRing(G, cx, cy, 108, '#B68A32', 5, 0.28);
+      addStar(G, cx, cy, 34, '#B68A32');
+      addInkBurst(G, cx, cy, 20, '#B68A32', 320);
+      addSlash(G, p.x, p.y, ang, 82, 1.6, '#B68A32', 11, 0.22);
+      addCallout(G, cx, cy - 42, deflectedProj ? '彈針反殺!!' : '彈反 · 叮!!', '#B68A32', 26);
+      if (parryTarget) {
+        parryTarget.aiState = 'recover';
+        parryTarget.aiTimer = 1.35;
+        parryTarget.stunTimer = Math.max(parryTarget.stunTimer, 1.25);
+        parryTarget.stagger = Math.min(parryTarget.maxStagger, parryTarget.stagger + 48);
+        const pa = Math.atan2(parryTarget.y - p.y, parryTarget.x - p.x);
+        damageEnemy(parryTarget, 18, Math.cos(pa), Math.sin(pa), false, p.heroId, false);
+      }
+      return true;
+    }
 
     // 1. Perfect Dodge Counter: 「見切 · 一閃!!」
     if (p.counterTimer > 0) {
@@ -2262,7 +2450,8 @@
     } else if (sourceHero === 'ronin' && (e.inkMarks || 0) > 0) {
       const stacks = e.inkMarks;
       e.inkMarks = 0;
-      const bonus = 16 + stacks * 12;
+      const emberBoost = e.burnTimer > 0 ? 1.35 : 1.0;
+      const bonus = Math.round((16 + stacks * 12) * emberBoost);
       finalDmg += bonus;
       e.stagger += 42;
       G.shatters++;
@@ -2286,10 +2475,11 @@
     e.stagger = Math.min(e.maxStagger, e.stagger + (heavy ? 26 : 11));
     if (e.stagger >= e.maxStagger && e.stunTimer <= 0) {
       e.stagger = 0;
-      e.stunTimer = 1.4;
+      e.stunTimer = 2.2;
+      e.executable = 2.4;
       e.aiState = 'recover';
-      addRing(G, e.x, e.y, 92, '#B68A32', 4, 0.28);
-      addCallout(G, e.x, e.y - 32, '破防!!', '#B8292F', 24);
+      addRing(G, e.x, e.y, 102, '#B68A32', 5, 0.30);
+      addCallout(G, e.x, e.y - 34, '破防 · 按J處決!!', '#B8292F', 24);
     }
 
     // Boss Phase 2 Awakening at 50% HP (Kishotenketsu Turn!)
@@ -2346,6 +2536,8 @@
     saveData.maxCombo = Math.max(saveData.maxCombo, G.maxCombo);
     saveData.totalDodges += G.perfectDodges;
     saveData.totalShatters += G.shatters;
+    saveData.totalParries = (saveData.totalParries || 0) + G.parries;
+    saveData.totalExecutions = (saveData.totalExecutions || 0) + G.executions;
     if (victory && G.mode === 'duel') saveData.bossClears++;
     if (G.mode === 'waves') saveData.bestWave = Math.max(saveData.bestWave, G.wave);
     persistSave(saveData);
@@ -2406,10 +2598,11 @@
     }
 
     // Drifting sumi-e ink petals / atmosphere motes
+    const windBoost = 1 + Math.min(2.2, G.combo * 0.08);
     for (const pt of G.petals) {
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.rot += pt.vrot * dt;
+      pt.x += pt.vx * windBoost * dt;
+      pt.y += pt.vy * (0.85 + windBoost * 0.25) * dt;
+      pt.rot += pt.vrot * windBoost * dt;
       if (pt.x < -12) pt.x = W + 12;
       if (pt.y > H + 12) { pt.y = -12; pt.x = Math.random() * W; }
     }
@@ -2556,12 +2749,81 @@
       if (G.lightningBolts[i].life <= 0) G.lightningBolts.splice(i, 1);
     }
 
+    // V5: Player Verlet Cloth Ribbon
+    if (p.ribbon && p.ribbon.length) {
+      p.ribbon[0].x = p.x - Math.cos(p.facing) * 6;
+      p.ribbon[0].y = p.y - 12;
+      for (let i = 1; i < p.ribbon.length; i++) {
+        const prev = p.ribbon[i - 1], cur = p.ribbon[i];
+        cur.x += (-Math.cos(p.facing) * 28 - 16 * windBoost + Math.sin(G.time * 6 + i) * 14) * dt;
+        cur.y += (Math.cos(G.time * 5 + i) * 12 + 8) * dt;
+        const dx = cur.x - prev.x, dy = cur.y - prev.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const segLen = 7.5;
+        if (d > segLen) {
+          cur.x = prev.x + (dx / d) * segLen;
+          cur.y = prev.y + (dy / d) * segLen;
+        }
+      }
+    }
+    if (p.parryWindow > 0) p.parryWindow = Math.max(0, p.parryWindow - dt);
+    if (G.execSplitLine) {
+      G.execSplitLine.life -= dt;
+      if (G.execSplitLine.life <= 0) G.execSplitLine = null;
+    }
+
+    // V5: Wet-Edge Stain Expansion
+    for (const st of G.stains) {
+      if (st.age < 0.55) {
+        st.age += dt;
+        st.curR = st.r * (0.35 + 0.65 * Math.min(1, st.age / 0.55));
+      }
+    }
+
+    // V5: Tumbling Bamboo Debris
+    for (let i = G.debris.length - 1; i >= 0; i--) {
+      const db = G.debris[i];
+      db.life -= dt;
+      db.x += db.vx * dt;
+      db.y += db.vy * dt;
+      db.vy += 320 * dt;
+      db.rot += db.vrot * dt;
+      if (db.life <= 0) G.debris.splice(i, 1);
+    }
+
+    // V5: Burning Crimson Ember Pools (灼墨环境化学)
+    for (let i = G.emberPools.length - 1; i >= 0; i--) {
+      const ep = G.emberPools[i];
+      ep.life -= dt;
+      ep.tick -= dt;
+      if (ep.tick <= 0) {
+        ep.tick = 0.55;
+        for (const e of G.enemies) {
+          if (Math.hypot(e.x - ep.x, e.y - ep.y) <= ep.r + e.radius) {
+            e.burnTimer = 2.5;
+            damageEnemy(e, 9, 0, 0, false, p.heroId, false);
+          }
+        }
+      }
+      if (ep.life <= 0) G.emberPools.splice(i, 1);
+    }
+
 for (let i = G.projectiles.length - 1; i >= 0; i--) {
       const pr = G.projectiles[i];
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
       pr.life -= dt;
-      if (Math.hypot(pr.x - p.x, pr.y - p.y) < 20) {
+      if (pr.reflected) {
+        let hitE = false;
+        for (const e of G.enemies) {
+          if (Math.hypot(pr.x - e.x, pr.y - e.y) < e.radius + 16) {
+            damageEnemy(e, 34, Math.cos(pr.angle), Math.sin(pr.angle), true, p.heroId, true);
+            hitE = true;
+            break;
+          }
+        }
+        if (hitE) { G.projectiles.splice(i, 1); continue; }
+      } else if (Math.hypot(pr.x - p.x, pr.y - p.y) < 20) {
         damagePlayer(12, Math.cos(pr.angle), Math.sin(pr.angle));
         G.projectiles.splice(i, 1);
         continue;
@@ -2575,8 +2837,16 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
     for (let i = G.enemies.length - 1; i >= 0; i--) {
       const e = G.enemies[i];
       e.hurtTimer = Math.max(0, e.hurtTimer - dt);
+      e.executable = Math.max(0, (e.executable || 0) - dt);
+      e.burnTimer = Math.max(0, (e.burnTimer || 0) - dt);
       e.squash *= Math.pow(0.001, dt);
       e.animPhase += dt * 8;
+      if (e.afterimages) {
+        for (let ai = e.afterimages.length - 1; ai >= 0; ai--) {
+          e.afterimages[ai].life -= dt;
+          if (e.afterimages[ai].life <= 0) e.afterimages.splice(ai, 1);
+        }
+      }
 
       if (e.hp <= 0) {
         G.kills++;
@@ -2619,7 +2889,8 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
             e.aiState = 'windup';
             e.aiTimer = e.isBoss ? (e.phase === 2 ? 0.44 : 0.56) : (e.role === 'sniper' ? 0.78 : 0.62);
             e.telegraphAngle = angToP;
-            e.burstLeft = (e.isBoss && e.phase === 2) ? 2 : 1;
+            e.burstLeft = (e.isBoss && e.phase === 2) ? 3 : 1;
+            e.telegraphType = e.isBoss ? (e.phase === 2 && e.burstLeft === 1 ? 'red' : 'gold') : (e.role === 'shield' ? 'red' : 'gold');
             e.vx *= 0.15; e.vy *= 0.15;
           }
         } else if (e.aiState === 'windup') {
@@ -2651,6 +2922,9 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
           }
         } else if (e.aiState === 'lunge') {
           e.aiTimer -= dt;
+          if (e.isBoss && e.phase === 2 && e.afterimages && Math.random() < 0.55) {
+            e.afterimages.push({ x: e.x, y: e.y, facing: e.telegraphAngle, life: 0.22 });
+          }
           if (dist < e.radius + 24) {
             damagePlayer(e.isBoss ? 16 : 11, Math.cos(e.telegraphAngle), Math.sin(e.telegraphAngle));
           }
@@ -2660,6 +2934,7 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
               e.aiState = 'windup';
               e.aiTimer = 0.34;
               e.telegraphAngle = angToP;
+              e.telegraphType = (e.burstLeft === 1) ? 'red' : 'gold';
             } else {
               e.aiState = 'recover';
               e.aiTimer = e.isBoss ? 0.52 : 0.7;
@@ -2860,20 +3135,24 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
     ctx.moveTo(W * 0.5, 24); ctx.lineTo(W * 0.5, H - 24);
     ctx.stroke();
 
-    // Dried ink splatters on floor
+    // V5: Wet-Edge Expanding Ink Splatters on Xuan Paper
     for (const s of G.stains) {
+      const baseR = s.curR || s.r;
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.fillStyle = s.color;
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
-        const rad = s.r * (0.64 + Math.sin(s.seed + i * 2.7) * 0.36);
+        const rad = baseR * (0.64 + Math.sin(s.seed + i * 2.7) * 0.36);
         if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad * 0.58);
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad * 0.58);
       }
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = 'rgba(17,19,23,0.20)';
+      ctx.lineWidth = 1.35;
+      ctx.stroke();
       ctx.restore();
     }
   }
@@ -2902,19 +3181,45 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
       ctx.moveTo(-4, -pr.h + 10); ctx.lineTo(-4, -20);
       ctx.moveTo(4, -pr.h + 24); ctx.lineTo(4, -22);
       ctx.stroke();
-    } else {
-      ctx.strokeStyle = '#111317';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(-6, 4); ctx.lineTo(-9, -pr.h);
-      ctx.moveTo(5, 4); ctx.lineTo(8, -pr.h * 0.86);
-      ctx.stroke();
-      ctx.fillStyle = '#111317';
-      [-26, -54, -82].forEach((ly, idx) => {
+    } else if (pr.type === 'lantern') {
+      if (pr.cut) {
+        ctx.strokeStyle = '#6E737B';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-8, 4); ctx.lineTo(8, 4); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#2B2E34';
+        ctx.fillRect(-3, -pr.h, 6, pr.h + 4);
+        ctx.fillStyle = '#B8292F';
+        ctx.strokeStyle = '#111317';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.ellipse(-18 + idx * 14, ly, 13, 3.2, -0.4 + idx * 0.35, 0, Math.PI * 2);
-        ctx.fill();
-      });
+        ctx.ellipse(0, -pr.h + 12, 13, 16, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(245,242,235,0.65)';
+        ctx.beginPath(); ctx.ellipse(-3, -pr.h + 10, 4, 8, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      if (pr.cut) {
+        ctx.strokeStyle = '#111317';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-6, 4); ctx.lineTo(-7, -14);
+        ctx.moveTo(5, 4); ctx.lineTo(6, -11);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#111317';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-6, 4); ctx.lineTo(-9, -pr.h);
+        ctx.moveTo(5, 4); ctx.lineTo(8, -pr.h * 0.86);
+        ctx.stroke();
+        ctx.fillStyle = '#111317';
+        [-26, -54, -82].forEach((ly, idx) => {
+          ctx.beginPath();
+          ctx.ellipse(-18 + idx * 14, ly, 13, 3.2, -0.4 + idx * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
     }
     ctx.restore();
   }
@@ -3280,20 +3585,62 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
     }
 
 
-    // Enemy Telegraph Red Lines
+    // V5: Burning Crimson Ember Pools
+    for (const ep of G.emberPools) {
+      const t = Math.min(1, ep.life / 1.2);
+      ctx.save();
+      ctx.globalAlpha = 0.68 * t;
+      ctx.fillStyle = 'rgba(184, 41, 47, 0.19)';
+      ctx.beginPath(); ctx.ellipse(ep.x, ep.y, ep.r, ep.r * 0.68, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#B8292F';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.ellipse(ep.x, ep.y, ep.r * 0.9, ep.r * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // V5: Dual-Color Enemy Telegraphs (Gold = Deflectable with J, Red = Unblockable Dodge/Interrupt)
     for (const e of G.enemies) {
       if (e.aiState === 'windup') {
         const prog = 1 - Math.max(0, e.aiTimer / 0.65);
+        const isGold = e.telegraphType === 'gold';
         ctx.save();
-        ctx.strokeStyle = `rgba(184, 41, 47, ${0.38 + prog * 0.58})`;
-        ctx.lineWidth = e.role === 'sniper' ? (1.5 + prog * 2) : (2.5 + prog * 4.5);
-        ctx.setLineDash([10, 6]);
+        ctx.strokeStyle = isGold
+          ? `rgba(182, 138, 50, ${0.46 + prog * 0.54})`
+          : `rgba(184, 41, 47, ${0.42 + prog * 0.58})`;
+        ctx.lineWidth = e.role === 'sniper' ? (1.8 + prog * 2.2) : (2.8 + prog * 4.8);
+        ctx.setLineDash(isGold ? [14, 5] : [8, 5]);
         ctx.beginPath();
         ctx.moveTo(e.x, e.y);
         ctx.lineTo(e.x + Math.cos(e.telegraphAngle) * e.telegraphLen, e.y + Math.sin(e.telegraphAngle) * e.telegraphLen);
         ctx.stroke();
+        ctx.fillStyle = isGold ? '#B68A32' : '#B8292F';
+        ctx.font = '900 13px "Noto Serif SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(isGold ? '彈' : '危', e.x, e.y - 44);
         ctx.restore();
       }
+      if (e.afterimages) {
+        for (const af of e.afterimages) {
+          drawLineartCharacter(af.x, af.y, af.facing, e.heroId, 0, false, true, af.life * 2.1);
+        }
+      }
+    }
+
+    // V5: Player Verlet Ink Scarf Ribbon
+    if (G.player.ribbon && G.player.ribbon.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = G.player.heroId === 'wolf' ? '#253459' : '#2F5E48';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < G.player.ribbon.length - 1; i++) {
+        ctx.lineWidth = Math.max(1.6, 7 - i * 1.1);
+        ctx.beginPath();
+        ctx.moveTo(G.player.ribbon[i].x, G.player.ribbon[i].y);
+        ctx.lineTo(G.player.ribbon[i + 1].x, G.player.ribbon[i + 1].y);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     for (const af of G.player.afterimages) {
@@ -3316,6 +3663,20 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
             ctx.fillStyle = '#fff'; ctx.fillRect(e.x - bw / 2, e.y - 36, bw, 5);
             ctx.fillStyle = '#B8292F'; ctx.fillRect(e.x - bw / 2, e.y - 36, bw * Math.max(0, e.hp / e.maxHp), 5);
             ctx.strokeStyle = '#111317'; ctx.lineWidth = 1.2; ctx.strokeRect(e.x - bw / 2, e.y - 36, bw, 5);
+          }
+          if (e.executable > 0) {
+            const pulse = 1 + Math.sin(G.time * 16) * 0.14;
+            ctx.save();
+            ctx.translate(e.x, e.y - 54);
+            ctx.scale(pulse, pulse);
+            ctx.fillStyle = '#B8292F';
+            ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#F5F2EB'; ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = '#F5F2EB';
+            ctx.font = '900 15px "Noto Serif SC", sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('斬', 0, 1);
+            ctx.restore();
           }
         }
       });
@@ -3423,6 +3784,40 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
       ctx.lineWidth = Math.max(1.4, maxW * 0.22);
       ctx.beginPath();
       ctx.arc(0, 0, s.radius + maxW * 0.22, a0 + s.arc * 0.12, a1 - s.arc * 0.12);
+      ctx.stroke();
+      // V5 Dry-Brush Calligraphy Bristle Streaks (飞白枯笔)
+      ctx.strokeStyle = s.color;
+      ctx.globalAlpha = Math.min(0.75, t * 1.1);
+      for (let b = 0; b < 3; b++) {
+        ctx.lineWidth = Math.max(1, (2.2 - b * 0.55) * t);
+        ctx.setLineDash([12 - b * 2, 6 + b * 3]);
+        ctx.beginPath();
+        ctx.arc(0, 0, s.radius + maxW * (0.45 + b * 0.26), a0 + s.arc * (0.08 + b * 0.06), a1 - s.arc * (0.04 + b * 0.05));
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // V5: Tumbling Bamboo Debris + Kurosawa Execution Split Line
+    for (const db of G.debris) {
+      ctx.save();
+      ctx.translate(db.x, db.y);
+      ctx.rotate(db.rot);
+      ctx.globalAlpha = Math.min(1, db.life / 0.5);
+      ctx.strokeStyle = db.color;
+      ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(-db.len * 0.5, 0); ctx.lineTo(db.len * 0.5, 0); ctx.stroke();
+      ctx.restore();
+    }
+    if (G.execSplitLine) {
+      const st = G.execSplitLine.life / G.execSplitLine.maxLife;
+      ctx.save();
+      ctx.strokeStyle = '#111317';
+      ctx.lineWidth = 14 * st;
+      ctx.beginPath(); ctx.moveTo(G.execSplitLine.x1, G.execSplitLine.y1); ctx.lineTo(G.execSplitLine.x2, G.execSplitLine.y2); ctx.stroke();
+      ctx.strokeStyle = '#F5F2EB';
+      ctx.lineWidth = 5 * st;
       ctx.stroke();
       ctx.restore();
     }
@@ -3538,11 +3933,24 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
     if (!running) return;
     rafId = requestAnimationFrame(loop);
     try {
-      const dt = lastTs ? (ts - lastTs) / 1000 : 0.016;
+      const rawMs = lastTs ? (ts - lastTs) : 16.67;
+      const dt = rawMs / 1000;
       lastTs = ts;
+      if (rawMs > 0 && rawMs < 250) {
+        frameDeltas.push(rawMs);
+        if (frameDeltas.length > 180) frameDeltas.shift();
+        window.__D2G_METRICS__.frames++;
+        if (frameDeltas.length % 15 === 0) {
+          const sorted = frameDeltas.slice().sort((a, b) => a - b);
+          window.__D2G_METRICS__.medianMs = Number(sorted[Math.floor(sorted.length * 0.5)].toFixed(2));
+          window.__D2G_METRICS__.p95Ms = Number(sorted[Math.floor(sorted.length * 0.95)].toFixed(2));
+          window.__D2G_METRICS__.worstMs = Number(sorted[sorted.length - 1].toFixed(2));
+        }
+      }
       update(dt);
       render();
     } catch (err) {
+      window.__D2G_METRICS__.errors++;
       console.error('Loop frame error:', err);
     }
   }
@@ -3790,7 +4198,13 @@ for (let i = G.projectiles.length - 1; i >= 0; i--) {
       ink: G.player.ink,
       combo: G.combo,
       shatters: G.shatters,
+      parries: G.parries,
+      executions: G.executions,
+      bambooCut: G.bambooCut,
+      lanternsBroken: G.lanternsBroken,
+      emberPools: G.emberPools.length,
       perfectDodges: G.perfectDodges,
+      metrics: window.__D2G_METRICS__,
       inkZones: G.inkZones.length,
       playerWaves: G.playerWaves.length,
       lightningBolts: G.lightningBolts.length,

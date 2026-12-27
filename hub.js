@@ -48,15 +48,15 @@
   {
       id: 'inkblade-duel',
       num: '00',
-      title: '墨影双锋 · INKBLADE DUEL',
-      subtitle: '日漫浓墨线稿动作对战 · 影狼挂印×三刀破爆、6大主动技、见切一闪与浮动可变摇杆',
-      meta: 'MANGA LINEART ACTION // DEMO2GAME V4 HTML5',
+      title: '墨影双锋 · INKBLADE DUEL V5',
+      subtitle: 'Demo2Game 十项全链路重制 · 金红双色弹反拼刀、破防墨斩处决、可斩墨竹×朱砂灼墨灯笼与枯笔飞白刀光',
+      meta: 'MANGA LINEART ACTION // DEMO2GAME V5 HTML5',
       cat: 'game',
       catLabel: 'GAMES',
       featured: true,
       url: 'https://bestpfp.com/sites/inkblade-duel/',
-      date: '2026-12-22',
-      year: '2026-12-22',
+      date: '2026-12-27',
+      year: '2026-12-27',
       svg: 'grid'
     },
     {
