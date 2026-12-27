@@ -5,6 +5,33 @@
 (function () {
   const HUB_WORKS = [
     {
+      id: 'works-before-after-lab',
+      num: '00',
+      title: '同提示词重制对比实验室 · BEFORE/AFTER LAB',
+      subtitle: '线上历史原版 vs 同提示词零依赖新版实时分屏可玩对比 · 收录流光谷盒、暴力摩托 95、苍翠瀑谷',
+      meta: 'BEFORE/AFTER PLAYABLE BENCHMARK // HTML5 CANVAS',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'game/works_before_after_lab.html',
+      date: '2026-12-27',
+      year: '2026-12-27',
+      svg: 'grid'
+    },
+    {
+      id: 'match3-motion-lab',
+      num: '00',
+      title: '三消动效与物理抛物线实验室 · MOTION LAB',
+      subtitle: '迪士尼十二法则预备动作、挤压拉伸、邻格涟漪与物理抛物线交互参数调校台',
+      meta: 'GAME FEEL MOTION LAB // INTERACTIVE HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      url: 'game/match3_motion_lab.html',
+      date: '2026-12-22',
+      year: '2026-12-22',
+      svg: 'grid'
+    },
+    {
       id: 'voice-h5-studio',
       num: '00',
       title: '语音交互演示工坊 · VOICE H5 STUDIO',

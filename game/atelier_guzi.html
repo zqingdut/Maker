@@ -1,0 +1,3610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>ATELIER GUZI · 高定谷子暗房品相鉴定工坊</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-void: #07080b;
+      --bg-studio: #111319;
+      --surface-glass: rgba(14, 15, 20, 0.74);
+      --surface-elevated: rgba(22, 24, 32, 0.88);
+      --hairline: rgba(255, 255, 255, 0.085);
+      --hairline-strong: rgba(255, 255, 255, 0.17);
+      --hairline-top: rgba(255, 255, 255, 0.15);
+      --champagne: #e8d5b5;
+      --champagne-deep: #c5a87a;
+      --champagne-soft: rgba(232, 213, 181, 0.14);
+      --text-primary: #f2f1ed;
+      --text-secondary: #9296a2;
+      --text-muted: #5d616e;
+      --tier-gold: #e5c488;
+      --tier-purple: #b8a5e0;
+      --tier-blue: #8cb8d6;
+      --tier-normal: #7b808c;
+      --spot-x: 50%;
+      --spot-y: 38%;
+      --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Inter", "Segoe UI", sans-serif;
+      --font-serif: "Songti SC", "STSong", "Noto Serif SC", Georgia, "Times New Roman", serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      touch-action: none;
+      overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 暗房展柜动态环境光晕（随抽卡色系与实时倾斜追踪） */
+    .studio-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 64% 52% at var(--spot-x) var(--spot-y), var(--ambient-tint, rgba(200, 180, 148, 0.09)) 0%, rgba(14, 15, 20, 0.56) 48%, #07080b 100%);
+      transition: background-color 0.8s var(--ease-out-expo);
+      pointer-events: none;
+    }
+
+    /* 顶部柔光箱微光带 */
+    .studio-softbox {
+      position: fixed;
+      top: -18vh;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(86vw, 680px);
+      height: 36vh;
+      background: radial-gradient(ellipse at center, rgba(255, 250, 240, 0.07) 0%, rgba(255, 255, 255, 0) 70%);
+      filter: blur(26px);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 物理胶片微颗粒层（打破数字塑料感） */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+
+    /* 暗房四角压暗 */
+    .studio-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 44%, transparent 50%, rgba(4, 5, 8, 0.72) 100%);
+    }
+
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    #fx-canvas {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .ui-layer {
+      transition: opacity 0.42s var(--ease-out-expo), transform 0.42s var(--ease-out-expo);
+    }
+    body.clean-mode .ui-layer {
+      opacity: 0;
+      pointer-events: none !important;
+      transform: translateY(-6px);
+    }
+
+    /* 顶部策展状态栏：克制、秩序、发丝边框 */
+    .top-bar {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      gap: 10px;
+    }
+
+    .archive-pill {
+      pointer-events: auto;
+      background: var(--surface-glass);
+      backdrop-filter: blur(20px) saturate(120%);
+      -webkit-backdrop-filter: blur(20px) saturate(120%);
+      border: 1px solid var(--hairline);
+      border-top-color: var(--hairline-top);
+      border-radius: 999px;
+      padding: 5px 12px 5px 6px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+      cursor: pointer;
+      color: var(--text-primary);
+      transition: border-color 0.22s ease, background 0.22s ease, transform 0.2s var(--ease-spring);
+    }
+    .archive-pill:hover {
+      border-color: rgba(232, 213, 181, 0.34);
+      background: var(--surface-elevated);
+    }
+    .archive-pill:active {
+      transform: scale(0.97);
+    }
+
+    .rarity-seal {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: #0b0c10;
+      background: var(--champagne);
+      transition: background 0.4s ease, color 0.4s ease;
+    }
+
+    .archive-meta {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+    }
+
+    .archive-meta .sep {
+      color: var(--text-muted);
+    }
+
+    .archive-meta .serial {
+      color: var(--text-secondary);
+    }
+
+    .archive-count-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--champagne);
+      background: rgba(232, 213, 181, 0.1);
+      border: 1px solid rgba(232, 213, 181, 0.22);
+      border-radius: 999px;
+      padding: 1px 6px;
+      line-height: 1.4;
+    }
+
+    .top-tools {
+      pointer-events: auto;
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--surface-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--hairline);
+      border-top-color: var(--hairline-top);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.22s ease, border-color 0.22s ease, background 0.22s ease, transform 0.2s var(--ease-spring);
+    }
+
+    .icon-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--hairline-strong);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.active {
+      color: var(--text-primary);
+      border-color: rgba(232, 213, 181, 0.36);
+      background: rgba(232, 213, 181, 0.09);
+    }
+
+    .audio-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: transform 0.08s ease, background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .icon-btn.active .audio-dot {
+      background: var(--champagne);
+      box-shadow: 0 0 8px rgba(232, 213, 181, 0.65);
+    }
+
+    #exit-clean-btn {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      z-index: 30;
+      display: none;
+      background: rgba(14, 15, 20, 0.72);
+      border: 1px solid var(--hairline-strong);
+      color: var(--text-primary);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      backdrop-filter: blur(14px);
+      cursor: pointer;
+    }
+    body.clean-mode #exit-clean-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 底部策展铭牌与拇指控制区 */
+    .bottom-dock {
+      position: absolute;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(93vw, 448px);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .plaque-card {
+      background: var(--surface-glass);
+      backdrop-filter: blur(24px) saturate(125%);
+      -webkit-backdrop-filter: blur(24px) saturate(125%);
+      border: 1px solid var(--hairline);
+      border-top-color: var(--hairline-top);
+      border-radius: 20px;
+      padding: 13px 15px 12px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52);
+    }
+
+    .plaque-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .plaque-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .plaque-grade-label {
+      font-family: var(--font-serif);
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .plaque-hint {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .plaque-score-wrap {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .plaque-score-num {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--champagne);
+      letter-spacing: -0.02em;
+    }
+
+    .plaque-score-unit {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    /* 5 维工艺发丝网格 */
+    .traits-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border-top: 1px solid var(--hairline);
+      padding-top: 9px;
+      gap: 4px;
+    }
+
+    .trait-cell {
+      position: relative;
+      padding: 4px 2px 2px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .trait-cell:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      right: -2px;
+      top: 14%;
+      height: 72%;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .trait-indicator {
+      width: 14px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--tier-normal);
+      opacity: 0.55;
+      transition: background 0.35s ease, opacity 0.35s ease;
+    }
+
+    .trait-cell.tier-gold .trait-indicator {
+      background: var(--tier-gold);
+      opacity: 1;
+      box-shadow: 0 0 8px rgba(229, 196, 136, 0.5);
+    }
+    .trait-cell.tier-purple .trait-indicator {
+      background: var(--tier-purple);
+      opacity: 0.92;
+    }
+    .trait-cell.tier-blue .trait-indicator {
+      background: var(--tier-blue);
+      opacity: 0.85;
+    }
+
+    .trait-label {
+      font-size: 9.5px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .trait-val {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .trait-cell.tier-gold .trait-val { color: #f4e2bc; }
+    .trait-cell.tier-purple .trait-val { color: #dcd2f3; }
+    .trait-cell.tier-blue .trait-val { color: #cbe2f0; }
+
+    /* 拇指核心操作区 */
+    .action-bar {
+      display: grid;
+      grid-template-columns: 1fr 1.42fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .act-btn {
+      height: 44px;
+      border-radius: 14px;
+      border: 1px solid var(--hairline);
+      border-top-color: var(--hairline-top);
+      background: var(--surface-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+      transition: transform 0.22s var(--ease-spring), border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .act-btn:hover {
+      border-color: var(--hairline-strong);
+      background: var(--surface-elevated);
+    }
+
+    .act-btn:active {
+      transform: scale(0.955);
+    }
+
+    .act-btn.primary-gacha {
+      background: linear-gradient(180deg, #efe0c4 0%, #d4b888 100%);
+      border: 1px solid rgba(255, 248, 232, 0.55);
+      color: #12100d;
+      font-weight: 700;
+      font-size: 12.5px;
+      letter-spacing: 0.06em;
+      box-shadow: 0 8px 26px rgba(212, 184, 136, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    .act-btn.primary-gacha:hover {
+      background: linear-gradient(180deg, #f5e8cf 0%, #ddc294 100%);
+      box-shadow: 0 10px 30px rgba(212, 184, 136, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .act-btn.upload-btn {
+      color: var(--champagne);
+      border-color: rgba(232, 213, 181, 0.22);
+    }
+
+    #file-input { display: none; }
+
+    /* 拖拽上传提示层 */
+    #drop-overlay {
+      position: fixed;
+      inset: 16px;
+      z-index: 70;
+      border-radius: 24px;
+      border: 1.5px dashed rgba(232, 213, 181, 0.55);
+      background: rgba(8, 9, 13, 0.82);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #drop-overlay.show { display: flex; }
+    .drop-title {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      color: var(--champagne);
+    }
+    .drop-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* 藏品档案匣（暗房玻璃抽屉：查看历史抽卡 + 切换典藏预设画作） */
+    #archive-drawer {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      background: rgba(6, 7, 10, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      transition: opacity 0.28s var(--ease-out-expo);
+    }
+    #archive-drawer.show {
+      display: flex;
+      opacity: 1;
+    }
+    .archive-panel {
+      width: min(94vw, 456px);
+      max-height: 76dvh;
+      background: rgba(15, 16, 22, 0.94);
+      border: 1px solid var(--hairline-strong);
+      border-top-color: rgba(232, 213, 181, 0.26);
+      border-radius: 22px;
+      padding: 18px 18px 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+    .archive-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .archive-panel-title {
+      font-family: var(--font-serif);
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+    }
+    .archive-panel-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .archive-section-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .preset-btn {
+      padding: 9px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .preset-btn:hover {
+      border-color: var(--hairline-strong);
+      color: var(--text-primary);
+    }
+    .preset-btn.active {
+      border-color: rgba(232, 213, 181, 0.45);
+      background: rgba(232, 213, 181, 0.1);
+      color: var(--champagne);
+    }
+    .preset-swatch {
+      width: 24px;
+      height: 5px;
+      border-radius: 999px;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+      max-height: 38dvh;
+      padding-right: 2px;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      border: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      color: var(--text-primary);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .history-item:hover {
+      border-color: var(--hairline-strong);
+      background: rgba(255, 255, 255, 0.045);
+    }
+    .history-item.active {
+      border-color: rgba(232, 213, 181, 0.42);
+      background: rgba(232, 213, 181, 0.08);
+    }
+    .history-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .history-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .history-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-traits {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-score {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--champagne);
+      flex-shrink: 0;
+    }
+
+    /* 盲盒高定哑光钛银铝箔袋手撕层 */
+    #blindbag-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(6, 7, 10, 0.90);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 20px 28px;
+      touch-action: none;
+      opacity: 0;
+      transition: opacity 0.32s var(--ease-out-expo);
+    }
+
+    #blindbag-overlay.show {
+      display: flex;
+      opacity: 1;
+    }
+
+    .bag-header-meta {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bag-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.24em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .bag-hint-text {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--champagne);
+      letter-spacing: 0.04em;
+    }
+
+    #blindbag-canvas {
+      width: min(74vw, 316px);
+      height: auto;
+      max-height: 58dvh;
+      aspect-ratio: 680 / 1040;
+      cursor: grab;
+      touch-action: none;
+      filter: drop-shadow(0 28px 54px rgba(0, 0, 0, 0.78));
+    }
+
+    #blindbag-canvas:active {
+      cursor: grabbing;
+    }
+
+    .bag-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* 策展级出货提示条 */
+    .rarity-banner {
+      position: absolute;
+      top: calc(max(14px, env(safe-area-inset-top)) + 48px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px) scale(0.96);
+      z-index: 25;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(16, 17, 23, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(232, 213, 181, 0.42);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.42s var(--ease-out-expo);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .rarity-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    .banner-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--champagne);
+      box-shadow: 0 0 10px var(--champagne);
+    }
+
+    /* 鉴定证书 PNG 预览弹窗 */
+    #poster-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(6, 7, 10, 0.92);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+    }
+    #poster-modal.show { display: flex; }
+
+    #poster-img {
+      max-height: 72dvh;
+      max-width: 86vw;
+      border-radius: 14px;
+      border: 1px solid var(--hairline-strong);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82);
+      user-select: auto;
+      -webkit-user-select: auto;
+      -webkit-touch-callout: default;
+    }
+
+    .poster-tip {
+      font-size: 12px;
+      color: var(--text-secondary);
+      letter-spacing: 0.04em;
+    }
+
+    .toast {
+      position: absolute;
+      top: calc(max(14px, env(safe-area-inset-top)) + 48px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(16, 18, 24, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--hairline-strong);
+      color: var(--text-primary);
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s var(--ease-out-expo);
+      z-index: 22;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 开袋瞬间暗房微光闪帧 */
+    .reveal-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 44%, rgba(240, 224, 194, 0.30) 0%, rgba(8, 9, 12, 0) 68%);
+      opacity: 0;
+      transition: opacity 0.65s var(--ease-out-expo);
+    }
+    .reveal-veil.flash {
+      opacity: 1;
+      transition: opacity 0.08s ease-out;
+    }
+
+    @media (max-width: 640px) {
+      .top-bar {
+        top: max(10px, env(safe-area-inset-top));
+        left: 12px;
+        right: 12px;
+      }
+      .archive-pill { padding: 4px 10px 4px 5px; gap: 6px; }
+      .icon-btn { height: 32px; padding: 0 10px; font-size: 11px; }
+      .bottom-dock {
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: min(94vw, 420px);
+        gap: 8px;
+      }
+      .plaque-card { padding: 10px 12px 9px; border-radius: 16px; }
+      .plaque-head { margin-bottom: 7px; }
+      .plaque-grade-label { font-size: 12.5px; }
+      .plaque-hint { font-size: 10px; }
+      .plaque-score-num { font-size: 15px; }
+      .traits-grid { padding-top: 7px; }
+      .trait-val { font-size: 10.5px; }
+      .action-bar { gap: 6px; }
+      .act-btn { height: 42px; font-size: 11.5px; border-radius: 12px; }
+      .act-btn.primary-gacha { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="studio-backdrop" id="studio-backdrop"></div>
+  <div class="studio-softbox"></div>
+  <div id="canvas-container"></div>
+  <div class="film-grain"></div>
+  <div class="studio-vignette"></div>
+  <canvas id="fx-canvas"></canvas>
+  <div id="reveal-veil" class="reveal-veil"></div>
+
+  <div id="drop-overlay">
+    <div class="drop-title">松手置入暗房底片</div>
+    <div class="drop-sub">支持 JPG / PNG / WebP · 自动解算金属烫金与人物保护通道</div>
+  </div>
+
+  <div id="toast" class="toast">提示</div>
+  <div id="rarity-banner" class="rarity-banner"><span class="banner-dot" id="banner-dot"></span><span id="banner-text">鉴定完成</span></div>
+
+  <button id="exit-clean-btn">退出纯净展陈</button>
+
+  <!-- 顶部极简策展状态栏（点击左侧编号胶囊可开启藏品档案匣） -->
+  <div class="top-bar ui-layer">
+    <button id="archive-btn" class="archive-pill" aria-label="打开藏品档案匣与画作预设" title="查看本次藏品档案与预设画作">
+      <span id="top-rarity-tag" class="rarity-seal">SSR</span>
+      <span id="top-rarity-meta" class="archive-meta"><span>96 PT</span><span class="sep">/</span><span class="serial">NO.0409</span></span>
+      <span id="archive-count" class="archive-count-tag">1</span>
+    </button>
+    <div class="top-tools">
+      <button id="asmr-btn" class="icon-btn active" aria-label="切换音效"><span id="audio-dot" class="audio-dot"></span>声学</button>
+      <button id="gyro-btn" class="icon-btn" aria-label="切换体感">体感</button>
+      <button id="clean-btn" class="icon-btn" aria-label="纯净展陈">纯净</button>
+    </div>
+  </div>
+
+  <!-- 底部策展铭牌与拇指控制栏 -->
+  <div class="bottom-dock ui-layer">
+    <div class="plaque-card">
+      <div class="plaque-head">
+        <div class="plaque-title-wrap">
+          <div id="plaque-grade" class="plaque-grade-label">SSR · 臻藏闪卡</div>
+          <div id="interact-hint" class="plaque-hint">拖拽折射扫光 · 双击翻面 · 轻敲微震</div>
+        </div>
+        <div class="plaque-score-wrap">
+          <span id="traits-score" class="plaque-score-num">96</span><span class="plaque-score-unit">PTS</span>
+        </div>
+      </div>
+      <div class="traits-grid" id="traits-grid"></div>
+    </div>
+
+    <div class="action-bar">
+      <button id="upload-btn" class="act-btn upload-btn">换壁纸</button>
+      <button id="gacha-btn" class="act-btn primary-gacha">撕袋重抽</button>
+      <button id="flip-btn" class="act-btn">翻看背面</button>
+      <button id="poster-btn" class="act-btn">鉴定证书</button>
+    </div>
+    <input type="file" id="file-input" accept="image/*" />
+  </div>
+
+  <!-- 藏品档案匣抽屉（历史回溯 + 3 幅典藏预设画作） -->
+  <div id="archive-drawer">
+    <div class="archive-panel">
+      <div class="archive-panel-head">
+        <div>
+          <div class="archive-panel-title">藏品档案匣</div>
+          <div class="archive-panel-sub">SESSION ARCHIVE &amp; CURATED PLATES</div>
+        </div>
+        <button id="close-archive-btn" class="icon-btn" style="height:32px;padding:0 12px;">收起</button>
+      </div>
+
+      <div>
+        <div class="archive-section-label">典藏预设底片（点击即刻切换）</div>
+        <div class="preset-row" id="preset-row">
+          <button class="preset-btn active" data-preset="eclipse">
+            <span class="preset-swatch" style="background:linear-gradient(90deg,#161926,#e8d5b5);"></span>
+            <span>月蚀 · 黑曜</span>
+          </button>
+          <button class="preset-btn" data-preset="celadon">
+            <span class="preset-swatch" style="background:linear-gradient(90deg,#dce6e1,#6e8f85);"></span>
+            <span>青瓷 · 宣纸</span>
+          </button>
+          <button class="preset-btn" data-preset="astrolabe">
+            <span class="preset-swatch" style="background:linear-gradient(90deg,#241819,#dfb778);"></span>
+            <span>星盘 · 鎏金</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="archive-section-label">本次已启封藏品（点击切回展柜）</div>
+        <div class="history-list" id="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 盲盒高定哑光钛银铝箔袋手撕层 -->
+  <div id="blindbag-overlay">
+    <div class="bag-header-meta">
+      <div class="bag-kicker">ATELIER ARCHIVE // SEALED SPECIMEN</div>
+      <div class="bag-hint-text">按住顶部香槟金拉点向右划动，手撕开启品相鉴定</div>
+    </div>
+    <canvas id="blindbag-canvas" width="680" height="1040"></canvas>
+    <div class="bag-actions">
+      <button id="quick-rip-btn" class="act-btn primary-gacha" style="padding:0 24px;height:40px;border-radius:999px;">一键启封</button>
+      <button id="cancel-bag-btn" class="icon-btn" style="height:40px;padding:0 18px;">暂不开启</button>
+    </div>
+  </div>
+
+  <!-- 高清美术馆鉴定证书弹窗 -->
+  <div id="poster-modal">
+    <div class="poster-tip">长按下方鉴定证书即可保存至相册</div>
+    <img id="poster-img" alt="高定谷子品相鉴定证书" />
+    <div class="bag-actions">
+      <a id="poster-download" class="act-btn primary-gacha" style="padding:0 22px;height:40px;border-radius:999px;text-decoration:none;" download="atelier-guzi-certificate.png">保存高清原图</a>
+      <button id="close-poster-btn" class="icon-btn" style="height:40px;padding:0 18px;">返回展柜</button>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================================
+    // 0. 设备自适应、触觉反馈与通用工具
+    // ============================================================================
+    const IS_MOBILE = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+    const TEX_W = IS_MOBILE ? 540 : 760;
+    const TEX_H = IS_MOBILE ? 1140 : 1600;
+    const PARTICLE_COUNT = IS_MOBILE ? 2200 : 4000;
+    const MAX_DPR = IS_MOBILE ? 1.65 : 2.0;
+
+    function haptic(pattern) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+        }
+      } catch (_) {}
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.lineTo(x + w - rad, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+      ctx.lineTo(x + w, y + h - rad);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      ctx.lineTo(x + rad, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+      ctx.lineTo(x, y + rad);
+      ctx.quadraticCurveTo(x, y, x + rad, y);
+      ctx.closePath();
+    }
+
+    // ============================================================================
+    // 1. 盲盒 5 维工艺池（低饱和奢品色系校准 + 严格品相定级）
+    // ============================================================================
+    const GACHA_POOLS = {
+      carrier: [
+        { id: 'ticket',  name: '全息镭射票',   short: '镭射票',   score: 12, weight: 50, tier: 'blue' },
+        { id: 'mahjong', name: '12mm流沙麻将', short: '流沙麻将', score: 28, weight: 50, tier: 'gold' }
+      ],
+      pattern: [
+        { id: 3, name: '素面丝光',   short: '素面丝光', score: 10, weight: 26, grain: 30, tier: 'normal' },
+        { id: 2, name: '精密拉丝',   short: '精密拉丝', score: 18, weight: 28, grain: 44, tier: 'blue' },
+        { id: 1, name: '星尘细闪',   short: '星尘细闪', score: 26, weight: 26, grain: 58, tier: 'purple' },
+        { id: 0, name: '碎晶折光',   short: '碎晶折光', score: 34, weight: 20, grain: 34, tier: 'gold' }
+      ],
+      foil: [
+        { id: 'light', name: '暗金描边',   short: '暗金描边', score: 8,  weight: 32, holo: 0.52, foil: 0.48, tier: 'normal' },
+        { id: 'fine',  name: '精工烫银',   short: '精工烫银', score: 16, weight: 40, holo: 0.84, foil: 0.92, tier: 'purple' },
+        { id: 'heavy', name: '重工鎏金',   short: '重工鎏金', score: 26, weight: 28, holo: 1.15, foil: 1.35, tier: 'gold' }
+      ],
+      colorway: [
+        { id: 'ice',    name: '月岩冷银', short: '月岩冷银', score: 10, weight: 24, p: '#89b4d4', s: '#dce9f2', ambient: 'rgba(137, 180, 212, 0.095)', tier: 'normal' },
+        { id: 'sakura', name: '枯玫瑰金', short: '枯玫瑰金', score: 15, weight: 24, p: '#d699a8', s: '#eed8be', ambient: 'rgba(214, 153, 168, 0.09)', tier: 'blue' },
+        { id: 'star',   name: '鸢尾暗金', short: '鸢尾暗金', score: 20, weight: 22, p: '#a996d4', s: '#e6ca96', ambient: 'rgba(169, 150, 212, 0.095)', tier: 'purple' },
+        { id: 'aurora', name: '松石极光', short: '松石极光', score: 26, weight: 18, p: '#7ac4b2', s: '#b5a8e0', ambient: 'rgba(122, 196, 178, 0.09)', tier: 'purple' },
+        { id: 'blackg', name: '黑曜秘金', short: '黑曜秘金', score: 32, weight: 12, p: '#e8cb92', s: '#cf8e5a', ambient: 'rgba(232, 203, 146, 0.115)', tier: 'gold' }
+      ],
+      trait: [
+        { id: 'none',   name: '标准品相',   short: '标准品相', score: 0,  weight: 40, tier: 'normal' },
+        { id: 'gems',   name: '四角碎钻',   short: '四角碎钻', score: 14, weight: 28, tier: 'blue' },
+        { id: 'wings',  name: '星芒蝶翼',   short: '星芒蝶翼', score: 20, weight: 20, tier: 'purple' },
+        { id: 'crown',  name: '皇冠亲签',   short: '皇冠亲签', score: 28, weight: 12, tier: 'gold' }
+      ]
+    };
+
+    function weightedPick(list) {
+      const total = list.reduce((acc, item) => acc + item.weight, 0);
+      let r = Math.random() * total;
+      for (const item of list) {
+        r -= item.weight;
+        if (r <= 0) return item;
+      }
+      return list[list.length - 1];
+    }
+
+    function computeRarityByScore(score) {
+      if (score >= 122) return { code: 'SP',  label: 'SP · 秘藏孤品', sub: 'ARCHIVE SECRET', colors: ['#f2dfb8', '#dca3a8', '#b8a5e0'], sealBg: 'linear-gradient(135deg,#f5e4c2,#d89da6)', sealText: '#141010', superRare: true,  serialMax: 99 };
+      if (score >= 104) return { code: 'UR',  label: 'UR · 典藏极光', sub: 'ULTRA ARCHIVE',  colors: ['#9cd6d0', '#a9a6e0', '#e8d5b5'], sealBg: 'linear-gradient(135deg,#b5e3de,#b6b0e6)', sealText: '#0f1218', superRare: true,  serialMax: 299 };
+      if (score >= 86)  return { code: 'SSR', label: 'SSR · 臻藏鎏金', sub: 'SUPER RARE',     colors: ['#edd4a2', '#cfa462', '#f7ecd4'], sealBg: 'linear-gradient(135deg,#f1ddb4,#cca05e)', sealText: '#14110c', superRare: false, serialMax: 999 };
+      if (score >= 68)  return { code: 'SR',  label: 'SR · 精工良品',  sub: 'SPECIAL CRAFT',  colors: ['#b2d0e6', '#8ca9d4', '#dce6f2'], sealBg: 'linear-gradient(135deg,#c2dcf0,#9bb4dc)', sealText: '#0e131a', superRare: false, serialMax: 4999 };
+      return                   { code: 'R',   label: 'R · 常规初版',   sub: 'STANDARD PRINT', colors: ['#c8ccd4', '#9aa0ad', '#e2e5eb'], sealBg: '#cfd3db',                                sealText: '#12141a', superRare: false, serialMax: 9999 };
+    }
+
+    let rollSeq = 0;
+    function rollGachaConfig() {
+      const carrier = weightedPick(GACHA_POOLS.carrier);
+      const pattern = weightedPick(GACHA_POOLS.pattern);
+      const foil = weightedPick(GACHA_POOLS.foil);
+      const colorway = weightedPick(GACHA_POOLS.colorway);
+      const trait = weightedPick(GACHA_POOLS.trait);
+
+      const score = carrier.score + pattern.score + foil.score + colorway.score + trait.score;
+      const rarity = computeRarityByScore(score);
+      const num = String(Math.floor(1 + Math.random() * rarity.serialMax)).padStart(4, '0');
+      const viscosity = 0.72 + Math.random() * 0.42;
+
+      return {
+        uid: ++rollSeq,
+        carrier, pattern, foil, colorway, trait, score, rarity,
+        serial: `NO.${num}`,
+        viscosity,
+        createdAt: new Date()
+      };
+    }
+
+    // ============================================================================
+    // 2. WebAudio 物理声学 ASMR 引擎
+    // ============================================================================
+    class ProceduralASMR {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.initialized = false;
+        this.masterGain = null;
+        this.sandGain = null;
+        this.sandBandpass = null;
+        this.sloshGain = null;
+        this.sloshFilter = null;
+        this.noiseBuffer = null;
+        this.lastTearTime = 0;
+      }
+
+      unlock() {
+        if (!this.initialized) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+
+          const comp = this.ctx.createDynamicsCompressor();
+          comp.threshold.setValueAtTime(-16, this.ctx.currentTime);
+          comp.ratio.setValueAtTime(4, this.ctx.currentTime);
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(this.enabled ? 0.88 : 0.0, this.ctx.currentTime);
+          this.masterGain.connect(comp);
+          comp.connect(this.ctx.destination);
+
+          const sr = this.ctx.sampleRate;
+          const len = sr * 2;
+          this.noiseBuffer = this.ctx.createBuffer(1, len, sr);
+          const data = this.noiseBuffer.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + w * 0.0555179;
+            b1 = 0.99332 * b1 + w * 0.0750759;
+            b2 = 0.96900 * b2 + w * 0.1538520;
+            b3 = 0.86650 * b3 + w * 0.3104856;
+            b4 = 0.55000 * b4 + w * 0.5329522;
+            b5 = -0.7616 * b5 - w * 0.0168980;
+            let pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.04;
+            b6 = w * 0.115926;
+            if (Math.random() < 0.016) pink += (Math.random() > 0.5 ? 1 : -1) * 0.28;
+            data[i] = Math.max(-1, Math.min(1, pink));
+          }
+
+          const sandSrc = this.ctx.createBufferSource();
+          sandSrc.buffer = this.noiseBuffer;
+          sandSrc.loop = true;
+          this.sandBandpass = this.ctx.createBiquadFilter();
+          this.sandBandpass.type = 'bandpass';
+          this.sandBandpass.frequency.setValueAtTime(2400, this.ctx.currentTime);
+          this.sandBandpass.Q.setValueAtTime(1.4, this.ctx.currentTime);
+          this.sandGain = this.ctx.createGain();
+          this.sandGain.gain.setValueAtTime(0, this.ctx.currentTime);
+          sandSrc.connect(this.sandBandpass);
+          this.sandBandpass.connect(this.sandGain);
+          this.sandGain.connect(this.masterGain);
+          sandSrc.start(0);
+
+          const sloshSrc = this.ctx.createBufferSource();
+          sloshSrc.buffer = this.noiseBuffer;
+          sloshSrc.loop = true;
+          this.sloshFilter = this.ctx.createBiquadFilter();
+          this.sloshFilter.type = 'bandpass';
+          this.sloshFilter.frequency.setValueAtTime(210, this.ctx.currentTime);
+          this.sloshFilter.Q.setValueAtTime(2.6, this.ctx.currentTime);
+          this.sloshGain = this.ctx.createGain();
+          this.sloshGain.gain.setValueAtTime(0, this.ctx.currentTime);
+          sloshSrc.connect(this.sloshFilter);
+          this.sloshFilter.connect(this.sloshGain);
+          this.sloshGain.connect(this.masterGain);
+          sloshSrc.start(0);
+
+          const silent = this.ctx.createBuffer(1, 1, 22050);
+          const sNode = this.ctx.createBufferSource();
+          sNode.buffer = silent;
+          sNode.connect(this.ctx.destination);
+          sNode.start(0);
+
+          this.initialized = true;
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggle() {
+        this.unlock();
+        this.enabled = !this.enabled;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(this.enabled ? 0.88 : 0.0, this.ctx.currentTime, 0.03);
+        }
+        return this.enabled;
+      }
+
+      playAcrylicClack(intensity = 1.0, doubleHit = true) {
+        this.unlock();
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const j = 0.96 + Math.random() * 0.08;
+        this._hit(now, 0.32 * intensity, j);
+        if (doubleHit) this._hit(now + 0.064, 0.11 * intensity, j * 1.13);
+      }
+
+      _hit(t, gainLvl, pitch) {
+        [
+          { f: 1860 * pitch, d: 0.038, w: 1.0 },
+          { f: 3420 * pitch, d: 0.024, w: 0.62 },
+          { f: 5180 * pitch, d: 0.014, w: 0.34 }
+        ].forEach((m) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(m.f * 1.06, t);
+          osc.frequency.exponentialRampToValueAtTime(m.f, t + 0.008);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(gainLvl * m.w, t + 0.0015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + m.d);
+          osc.connect(g); g.connect(this.masterGain);
+          osc.start(t); osc.stop(t + m.d + 0.004);
+        });
+      }
+
+      playTicketSnap() {
+        this.unlock();
+        if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2600, now);
+        bp.frequency.exponentialRampToValueAtTime(1350, now + 0.045);
+        bp.Q.setValueAtTime(2.3, now);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.28, now + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+        src.connect(bp); bp.connect(g); g.connect(this.masterGain);
+        src.start(now, Math.random() * 1.0, 0.055);
+      }
+
+      playFoilTear(progress, speed = 1.0) {
+        this.unlock();
+        if (!this.enabled || !this.ctx || !this.noiseBuffer) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastTearTime < 0.036) return;
+        this.lastTearTime = now;
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(3200 + progress * 2500 + Math.random() * 700, now);
+        bp.Q.setValueAtTime(3.2, now);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(Math.min(0.42, 0.14 + speed * 0.2), now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        src.connect(bp); bp.connect(g); g.connect(this.masterGain);
+        src.start(now, Math.random() * 1.2, 0.065);
+      }
+
+      playRarityReveal(rarityCode) {
+        this.unlock();
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = (rarityCode === 'SP' || rarityCode === 'UR')
+          ? [392.0, 493.88, 587.33, 739.99, 987.77, 1479.98]
+          : rarityCode === 'SSR'
+            ? [392.0, 493.88, 587.33, 783.99, 1174.66]
+            : [392.0, 493.88, 587.33];
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.072;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.11 / (1 + idx * 0.12), t + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+          osc.connect(g); g.connect(this.masterGain);
+          osc.start(t); osc.stop(t + 0.88);
+        });
+      }
+
+      playVortexChime() {
+        this.unlock();
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const scale = [783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+        for (let i = 0; i < 7; i++) {
+          const t = now + i * 0.055;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(scale[i % scale.length] * (1 + i * 0.03), t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.048, t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+          osc.connect(g); g.connect(this.masterGain);
+          osc.start(t); osc.stop(t + 0.36);
+        }
+      }
+
+      updateContinuous(isMahjong, fallingRatio, avgSpeed, angSpeed) {
+        if (!this.initialized || !this.enabled || !this.ctx) return 0;
+        const now = this.ctx.currentTime;
+        if (isMahjong) {
+          const energy = Math.min(1.0, fallingRatio * 1.15 * Math.min(1.5, avgSpeed * 1.8));
+          this.sandGain.gain.setTargetAtTime(energy * 0.32, now, 0.04);
+          this.sandBandpass.frequency.setTargetAtTime(1650 + energy * 2550, now, 0.05);
+          const slosh = Math.min(1.0, angSpeed * 0.32);
+          this.sloshGain.gain.setTargetAtTime(slosh * 0.18, now, 0.05);
+          return energy;
+        } else {
+          const sweep = Math.min(1.0, angSpeed * 0.22);
+          this.sandGain.gain.setTargetAtTime(sweep * 0.06, now, 0.04);
+          this.sandBandpass.frequency.setTargetAtTime(3400 + sweep * 950, now, 0.04);
+          this.sloshGain.gain.setTargetAtTime(0, now, 0.04);
+          return sweep;
+        }
+      }
+    }
+
+    const asmr = new ProceduralASMR();
+    const audioDotEl = document.getElementById('audio-dot');
+
+    const unlockOnce = () => { asmr.unlock(); };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('touchstart', unlockOnce, { passive: true });
+
+    // ============================================================================
+    // 3. 克制的 2D 光学星尘微粒层
+    // ============================================================================
+    const fxCanvas = document.getElementById('fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    const fxParticles = [];
+
+    function resizeFxCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      fxCanvas.width = window.innerWidth * dpr;
+      fxCanvas.height = window.innerHeight * dpr;
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeFxCanvas();
+
+    function spawnScreenBurst(x, y, count = 14, palette = ['#f2dfb8', '#e8d5b5', '#ffffff']) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+        const spd = 1.4 + Math.random() * 4.2;
+        fxParticles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 0.6,
+          size: 2.2 + Math.random() * 3.8,
+          life: 1.0,
+          decay: 0.018 + Math.random() * 0.018,
+          color: palette[Math.floor(Math.random() * palette.length)]
+        });
+      }
+    }
+
+    function updateAndDrawFx() {
+      if (fxParticles.length === 0) return;
+      fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.life -= p.decay;
+        if (p.life <= 0) { fxParticles.splice(i, 1); continue; }
+        fxCtx.save();
+        fxCtx.globalAlpha = Math.pow(p.life, 1.35) * 0.9;
+        fxCtx.fillStyle = p.color;
+        fxCtx.translate(p.x, p.y);
+        const s = p.size * (0.4 + p.life * 0.6);
+        fxCtx.beginPath();
+        fxCtx.moveTo(0, -s * 1.9);
+        fxCtx.quadraticCurveTo(0, 0, s * 1.4, 0);
+        fxCtx.quadraticCurveTo(0, 0, 0, s * 1.9);
+        fxCtx.quadraticCurveTo(0, 0, -s * 1.4, 0);
+        fxCtx.quadraticCurveTo(0, 0, 0, -s * 1.9);
+        fxCtx.fill();
+        fxCtx.restore();
+      }
+      if (fxParticles.length === 0) fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    }
+
+    // ============================================================================
+    // 4. 三幅高定典藏预设画布（暗黑月蚀 / 浅色青瓷水墨 / 暖金星盘）+ 端侧通道解算
+    // ============================================================================
+    function createPresetArtwork(presetKey = 'eclipse') {
+      const c = document.createElement('canvas');
+      c.width = TEX_W; c.height = TEX_H;
+      const ctx = c.getContext('2d');
+      const sx = TEX_W / 720, sy = TEX_H / 1520;
+      ctx.scale(sx, sy);
+
+      if (presetKey === 'celadon') {
+        // 浅色宣纸青瓷水墨：专门展示浅底自适应防过曝烫金效果
+        const bg = ctx.createLinearGradient(0, 0, 0, 1520);
+        bg.addColorStop(0, '#eef1ec');
+        bg.addColorStop(0.5, '#e2e8e2');
+        bg.addColorStop(1, '#d4ddd8');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 720, 1520);
+
+        // 远山青黛墨韵
+        const wash = ctx.createRadialGradient(360, 520, 40, 360, 560, 360);
+        wash.addColorStop(0, 'rgba(96, 130, 122, 0.28)');
+        wash.addColorStop(0.6, 'rgba(130, 156, 148, 0.12)');
+        wash.addColorStop(1, 'rgba(226, 232, 226, 0)');
+        ctx.fillStyle = wash;
+        ctx.beginPath();
+        ctx.arc(360, 540, 360, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 玉环金缮线
+        ctx.save();
+        ctx.translate(360, 550);
+        ctx.strokeStyle = '#3b5752';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 178, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#b99358';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 198, -Math.PI * 0.72, Math.PI * 0.25);
+        ctx.stroke();
+
+        // 抽象飞鹤/山岚剪影
+        ctx.fillStyle = '#243634';
+        ctx.beginPath();
+        ctx.moveTo(-165, 190);
+        ctx.bezierCurveTo(-80, 70, -10, 45, 35, 130);
+        ctx.bezierCurveTo(95, 25, 155, 85, 220, 240);
+        ctx.lineTo(220, 760);
+        ctx.lineTo(-220, 760);
+        ctx.lineTo(-220, 270);
+        ctx.closePath();
+        ctx.fill();
+
+        // 金缮裂纹高光
+        ctx.strokeStyle = '#d9b574';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-120, 280);
+        ctx.lineTo(-28, 210);
+        ctx.lineTo(35, 260);
+        ctx.lineTo(135, 175);
+        ctx.stroke();
+
+        // 朱砂小印
+        ctx.fillStyle = '#a8443a';
+        drawRoundedRectPath(ctx, 138, 12, 34, 68, 6);
+        ctx.fill();
+        ctx.fillStyle = '#f5ede4';
+        ctx.font = '600 18px serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('青', 155, 42);
+        ctx.fillText('瓷', 155, 68);
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(59, 87, 82, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(42, 42, 636, 1436);
+
+        ctx.fillStyle = '#253835';
+        ctx.font = '600 26px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('C E L A D O N   K I N T S U G I', 360, 1372);
+        ctx.fillStyle = 'rgba(37, 56, 53, 0.6)';
+        ctx.font = '500 15px monospace';
+        ctx.fillText('WOVEN PAPER EDITION // INK SPECIMEN', 360, 1418);
+        return c;
+      }
+
+      if (presetKey === 'astrolabe') {
+        // 暖棕黑曜鎏金星盘
+        const bg = ctx.createLinearGradient(0, 0, 0, 1520);
+        bg.addColorStop(0, '#120d0c');
+        bg.addColorStop(0.45, '#1f1512');
+        bg.addColorStop(1, '#0d0908');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 720, 1520);
+
+        const glow = ctx.createRadialGradient(360, 620, 20, 360, 620, 340);
+        glow.addColorStop(0, 'rgba(240, 200, 132, 0.45)');
+        glow.addColorStop(0.55, 'rgba(176, 114, 68, 0.16)');
+        glow.addColorStop(1, 'rgba(18, 13, 12, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(360, 620, 340, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(360, 620);
+        [275, 224, 165, 96].forEach((r, idx) => {
+          ctx.strokeStyle = idx % 2 === 0 ? 'rgba(235, 200, 142, 0.72)' : 'rgba(235, 200, 142, 0.30)';
+          ctx.lineWidth = idx === 0 ? 3 : 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        for (let i = 0; i < 12; i++) {
+          const a = (i * Math.PI) / 6;
+          ctx.strokeStyle = 'rgba(242, 214, 162, 0.45)';
+          ctx.lineWidth = i % 3 === 0 ? 2.4 : 1;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * 96, Math.sin(a) * 96);
+          ctx.lineTo(Math.cos(a) * 275, Math.sin(a) * 275);
+          ctx.stroke();
+        }
+        // 偏心黄道环
+        ctx.strokeStyle = '#f5dfb2';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(24, -18, 185, 132, -0.45, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 中心太阳菱芒
+        ctx.fillStyle = '#fff0d0';
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          const rad = i % 2 === 0 ? 64 : 18;
+          if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // 底部建筑底座几何
+        ctx.strokeStyle = 'rgba(235, 200, 142, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(360, 895);
+        ctx.lineTo(360, 1280);
+        ctx.moveTo(220, 1080);
+        ctx.lineTo(500, 1080);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(235, 200, 142, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(42, 42, 636, 1436);
+
+        ctx.fillStyle = '#f5e1bd';
+        ctx.font = '600 26px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('S O L S T I C E   A S T R O L A B E', 360, 1372);
+        ctx.fillStyle = 'rgba(235, 200, 142, 0.62)';
+        ctx.font = '500 15px monospace';
+        ctx.fillText('GILDED FOIL EDITION // CELESTIAL PLATE', 360, 1418);
+        return c;
+      }
+
+      // 默认：Nocturne Eclipse（新古典月蚀几何）
+      const bg = ctx.createLinearGradient(0, 0, 0, 1520);
+      bg.addColorStop(0, '#0a0b10');
+      bg.addColorStop(0.38, '#131622');
+      bg.addColorStop(0.75, '#191522');
+      bg.addColorStop(1, '#0b0b10');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 720, 1520);
+
+      ctx.save();
+      ctx.translate(360, 560);
+      [310, 260, 212].forEach((r, idx) => {
+        ctx.strokeStyle = idx === 1 ? 'rgba(232, 213, 181, 0.28)' : 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = idx === 1 ? 1.8 : 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      const eclipseHalo = ctx.createRadialGradient(0, 0, 110, 0, 0, 295);
+      eclipseHalo.addColorStop(0, 'rgba(246, 232, 202, 0.92)');
+      eclipseHalo.addColorStop(0.38, 'rgba(218, 184, 134, 0.34)');
+      eclipseHalo.addColorStop(0.7, 'rgba(130, 116, 168, 0.12)');
+      eclipseHalo.addColorStop(1, 'rgba(10, 11, 16, 0)');
+      ctx.fillStyle = eclipseHalo;
+      ctx.beginPath();
+      ctx.arc(0, 0, 295, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0d0e14';
+      ctx.beginPath();
+      ctx.arc(10, 6, 148, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#f3e3c3';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 152, -Math.PI * 0.85, Math.PI * 0.42);
+      ctx.stroke();
+
+      for (let i = 0; i < 24; i++) {
+        const a = (i * Math.PI) / 12;
+        const inner = i % 3 === 0 ? 202 : 212;
+        const outer = i % 3 === 0 ? 228 : 220;
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(232, 213, 181, 0.65)' : 'rgba(255, 255, 255, 0.2)';
+        ctx.lineWidth = i % 3 === 0 ? 1.8 : 1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+        ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      const figGrad = ctx.createLinearGradient(200, 520, 520, 1320);
+      figGrad.addColorStop(0, '#222436');
+      figGrad.addColorStop(0.5, '#141520');
+      figGrad.addColorStop(1, '#0c0d12');
+      ctx.fillStyle = figGrad;
+
+      ctx.beginPath();
+      ctx.moveTo(360, 540);
+      ctx.bezierCurveTo(435, 560, 475, 650, 492, 760);
+      ctx.bezierCurveTo(525, 960, 575, 1180, 610, 1420);
+      ctx.lineTo(110, 1420);
+      ctx.bezierCurveTo(150, 1180, 200, 950, 232, 760);
+      ctx.bezierCurveTo(250, 650, 288, 560, 360, 540);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#ebd4a7';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(278, 725);
+      ctx.quadraticCurveTo(360, 815, 442, 725);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(235, 212, 167, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(360, 770);
+      ctx.lineTo(360, 1290);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff4da';
+      ctx.beginPath();
+      ctx.moveTo(360, 738);
+      ctx.lineTo(382, 770);
+      ctx.lineTo(360, 804);
+      ctx.lineTo(338, 770);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#f2e4da';
+      ctx.beginPath();
+      ctx.ellipse(360, 608, 74, 92, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#191b28';
+      ctx.beginPath();
+      ctx.arc(360, 586, 86, Math.PI * 0.96, Math.PI * 2.04);
+      ctx.quadraticCurveTo(445, 675, 422, 730);
+      ctx.quadraticCurveTo(405, 635, 360, 612);
+      ctx.quadraticCurveTo(315, 635, 298, 730);
+      ctx.quadraticCurveTo(275, 675, 274, 586);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = '#252136';
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(318, 616); ctx.quadraticCurveTo(332, 610, 344, 618);
+      ctx.moveTo(376, 618); ctx.quadraticCurveTo(388, 610, 402, 616);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f2dfb8';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(360, 580, 98, -Math.PI * 0.82, -Math.PI * 0.18);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = 'rgba(232, 213, 181, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(42, 42, 636, 1436);
+
+      ctx.fillStyle = '#f2e6cf';
+      ctx.font = '600 26px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('N O C T U R N E   E C L I P S E', 360, 1372);
+
+      ctx.fillStyle = 'rgba(232, 213, 181, 0.62)';
+      ctx.font = '500 15px monospace';
+      ctx.fillText('ARCHIVAL EDITION // 4K SPECIMEN', 360, 1418);
+
+      return c;
+    }
+
+    function processImageChannels(source) {
+      const baseCanvas = document.createElement('canvas');
+      baseCanvas.width = TEX_W; baseCanvas.height = TEX_H;
+      const ctx = baseCanvas.getContext('2d');
+
+      const sw = source.naturalWidth || source.width;
+      const sh = source.naturalHeight || source.height;
+      const targetRatio = TEX_W / TEX_H;
+      const srcRatio = sw / sh;
+      let drawW = sw, drawH = sh, ox = 0, oy = 0;
+      if (srcRatio > targetRatio) { drawW = sh * targetRatio; ox = (sw - drawW) * 0.5; }
+      else { drawH = sw / targetRatio; oy = (sh - drawH) * 0.5; }
+      ctx.drawImage(source, ox, oy, drawW, drawH, 0, 0, TEX_W, TEX_H);
+
+      const mw = 240, mh = 506;
+      const work = document.createElement('canvas');
+      work.width = mw; work.height = mh;
+      const wCtx = work.getContext('2d');
+      wCtx.drawImage(baseCanvas, 0, 0, mw, mh);
+
+      const srcData = wCtx.getImageData(0, 0, mw, mh).data;
+      const maskImg = wCtx.createImageData(mw, mh);
+      const dst = maskImg.data;
+      const lum = new Float32Array(mw * mh);
+
+      for (let i = 0; i < mw * mh; i++) {
+        const idx = i * 4;
+        lum[i] = (0.299 * srcData[idx] + 0.587 * srcData[idx + 1] + 0.114 * srcData[idx + 2]) / 255.0;
+      }
+
+      let bgR = 0, bgG = 0, bgB = 0, cnt = 0;
+      for (let y = 0; y < 24; y++) {
+        for (let x = 0; x < mw; x += 4) {
+          const idx = (y * mw + x) * 4;
+          bgR += srcData[idx]; bgG += srcData[idx + 1]; bgB += srcData[idx + 2]; cnt++;
+        }
+      }
+      bgR /= cnt * 255; bgG /= cnt * 255; bgB /= cnt * 255;
+
+      let avgLum = 0;
+      for (let i = 0; i < mw * mh; i++) avgLum += lum[i];
+      avgLum /= (mw * mh);
+      const darkSceneWeight = Math.max(0.0, Math.min(1.0, (0.62 - avgLum) / 0.35));
+
+      for (let y = 1; y < mh - 1; y++) {
+        for (let x = 1; x < mw - 1; x++) {
+          const i = y * mw + x, idx = i * 4;
+          const gx = -lum[i - mw - 1] + lum[i - mw + 1] - 2 * lum[i - 1] + 2 * lum[i + 1] - lum[i + mw - 1] + lum[i + mw + 1];
+          const gy = -lum[i - mw - 1] - 2 * lum[i - mw] - lum[i - mw + 1] + lum[i + mw - 1] + 2 * lum[i + mw] + lum[i + mw + 1];
+          const edge = Math.min(1.0, Math.sqrt(gx * gx + gy * gy) * 1.35);
+          const localAvg = (lum[i - mw] + lum[i + mw] + lum[i - 1] + lum[i + 1]) * 0.25;
+          const localPeak = Math.max(0.0, (lum[i] - localAvg) * 3.5);
+          const highPass = Math.max(0.0, (lum[i] - 0.78) / 0.22) * darkSceneWeight;
+          const foilVal = Math.min(1.0, Math.pow(edge, 1.25) * 0.85 + localPeak * 0.5 + highPass * 0.75);
+
+          const r = srcData[idx] / 255, g = srcData[idx + 1] / 255, b = srcData[idx + 2] / 255;
+          const isSkin = (r > 0.52 && g > 0.36 && b > 0.28 && r > g && g >= b * 0.85 && (r - b) < 0.48) ? 1.0 : 0.0;
+          const nx = (x / mw) * 2 - 1, ny = (y / mh) * 2 - 1;
+          const centerW = Math.max(0.0, 1.0 - Math.sqrt(nx * nx * 1.55 + (ny - 0.08) * (ny - 0.08) * 1.15));
+          const charProtect = Math.min(1.0, isSkin * 0.85 + centerW * 0.56);
+          const diff = Math.sqrt((r - bgR) ** 2 + (g - bgG) ** 2 + (b - bgB) ** 2);
+          const fgCutout = Math.min(1.0, Math.max(0.0, (centerW * 0.95 + isSkin * 0.9 + diff * 0.65 + edge * 0.4) - 0.38) * 1.85);
+
+          dst[idx] = Math.floor(charProtect * 255);
+          dst[idx + 1] = Math.floor(foilVal * 255);
+          dst[idx + 2] = Math.floor(fgCutout * 255);
+          dst[idx + 3] = 255;
+        }
+      }
+      wCtx.putImageData(maskImg, 0, 0);
+      return { baseCanvas, maskCanvas: work };
+    }
+
+    // ============================================================================
+    // 5. Three.js 暗房光学场景与物理薄膜干涉着色器
+    // ============================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    let currentRoll = null;
+    const rollHistory = [];
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    function updateCameraDistance() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const aspect = w / h;
+      camera.aspect = aspect;
+
+      const isPortrait = aspect < 0.78;
+      const isMJ = currentRoll && currentRoll.carrier.id === 'mahjong';
+      const objW = isMJ ? 1.78 : 1.62;
+      const objH = isMJ ? 2.62 : 3.30;
+
+      const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+      const tanHalfV = Math.tan(vFovRad * 0.5);
+
+      const targetWidthFill = isPortrait ? (isMJ ? 0.78 : 0.74) : 0.42;
+      const targetHeightFill = isPortrait ? 0.66 : 0.64;
+
+      const zForW = (objW / targetWidthFill) / (2 * tanHalfV * aspect);
+      const zForH = (objH / targetHeightFill) / (2 * tanHalfV);
+      const camZ = Math.max(zForW, zForH);
+
+      const camY = isPortrait ? -0.34 : -0.42;
+      camera.position.set(0, camY, camZ);
+      camera.updateProjectionMatrix();
+    }
+    updateCameraDistance();
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
+    container.appendChild(renderer.domElement);
+
+    const initialChannels = processImageChannels(createPresetArtwork('eclipse'));
+    const baseTexture = new THREE.CanvasTexture(initialChannels.baseCanvas);
+    baseTexture.minFilter = THREE.LinearFilter;
+    baseTexture.magFilter = THREE.LinearFilter;
+    const maskTexture = new THREE.CanvasTexture(initialChannels.maskCanvas);
+    maskTexture.minFilter = THREE.LinearFilter;
+    maskTexture.magFilter = THREE.LinearFilter;
+
+    const sharedUniforms = {
+      uBaseMap: { value: baseTexture },
+      uMaskMap: { value: maskTexture },
+      uTilt: { value: new THREE.Vector2(0, 0) },
+      uTime: { value: 0 },
+      uFlex: { value: 0 },
+      uPatternType: { value: 0 },
+      uHoloIntensity: { value: 0.85 },
+      uFoilIntensity: { value: 0.92 },
+      uGrainScale: { value: 38.0 },
+      uWaveAngle: { value: 0.0 },
+      uWaveLevel: { value: 0.14 },
+      uWaveRipple: { value: 0.0 },
+      uColorPrimary: { value: new THREE.Color('#a996d4') },
+      uColorSecondary: { value: new THREE.Color('#e6ca96') },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, MAX_DPR) }
+    };
+
+    const precisionHeader = `
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
+        precision highp float;
+      #else
+        precision mediump float;
+      #endif
+    `;
+
+    const commonVS = `
+      varying vec2 vUv;
+      varying vec3 vViewDirTS;
+      varying vec3 vNormalWS;
+      void main() {
+        vUv = uv;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vNormalWS = normalize(mat3(modelMatrix) * normal);
+        vec3 T = normalize(mat3(modelMatrix) * vec3(1.0, 0.0, 0.0));
+        vec3 B = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));
+        mat3 TBN = transpose(mat3(T, B, vNormalWS));
+        vViewDirTS = normalize(TBN * (cameraPosition - worldPos.xyz));
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    // 票面专属微弹性形变顶点着色器（轻敲与快速甩动时呈现真实 PVC 韧性微弯）
+    const ticketVS = `
+      uniform float uFlex;
+      varying vec2 vUv;
+      varying vec3 vViewDirTS;
+      varying vec3 vNormalWS;
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+        float bend = (uv.y - 0.5) * (uv.y - 0.5) * 4.0;
+        pos.z += bend * uFlex * 0.085;
+        vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+        vNormalWS = normalize(mat3(modelMatrix) * normal);
+        vec3 T = normalize(mat3(modelMatrix) * vec3(1.0, 0.0, 0.0));
+        vec3 B = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));
+        mat3 TBN = transpose(mat3(T, B, vNormalWS));
+        vViewDirTS = normalize(TBN * (cameraPosition - worldPos.xyz));
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    const holoLib = `
+      vec3 thinFilmSpectrum(float t) {
+        vec3 raw = vec3(0.56, 0.55, 0.58) + vec3(0.36, 0.34, 0.38) * cos(6.28318 * (t + vec3(0.02, 0.33, 0.67)));
+        float luma = dot(raw, vec3(0.299, 0.587, 0.114));
+        return mix(vec3(luma), raw, 0.78);
+      }
+      vec2 hash22(vec2 p) {
+        p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+        return fract(sin(p) * 43758.5453);
+      }
+      vec3 voronoiGlass(vec2 uv, float scale) {
+        vec2 g = floor(uv * scale);
+        vec2 f = fract(uv * scale);
+        float minDist = 8.0;
+        vec2 cellId = vec2(0.0);
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 lattice = vec2(float(x), float(y));
+            vec2 offset = 0.5 + 0.44 * sin(hash22(g + lattice) * 6.2831);
+            vec2 diff = abs(lattice + offset - f);
+            float d = mix(length(diff), max(diff.x, diff.y), 0.38);
+            if (d < minDist) { minDist = d; cellId = g + lattice; }
+          }
+        }
+        return vec3(hash22(cellId) * 2.0 - 1.0, fract(cellId.x * 0.173 + cellId.y * 0.619));
+      }
+    `;
+
+    // --- 5A. 3D 全息镭射票（含微弹性形变 + 背面金属蚀刻档案铭牌） ---
+    const ticketGroup = new THREE.Group();
+    const ticketMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.52, 3.2, 8, 18),
+      new THREE.ShaderMaterial({
+        vertexShader: ticketVS,
+        fragmentShader: `
+          ${precisionHeader}
+          uniform sampler2D uBaseMap;
+          uniform sampler2D uMaskMap;
+          uniform vec2 uTilt;
+          uniform int uPatternType;
+          uniform float uHoloIntensity;
+          uniform float uFoilIntensity;
+          uniform float uGrainScale;
+          uniform vec3 uColorPrimary;
+          uniform vec3 uColorSecondary;
+          varying vec2 vUv;
+          varying vec3 vViewDirTS;
+          ${holoLib}
+          float ticketSDF(vec2 uv) {
+            vec2 p = (uv - 0.5) * vec2(1.0, 2.11);
+            vec2 q = abs(p) - vec2(0.485, 1.035) + 0.042;
+            float box = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.042;
+            float topNotch = length(vec2(p.x, abs(p.y) - 1.055)) - 0.072;
+            float sideNotch = length(vec2(abs(p.x) - 0.505, abs(p.y) - 0.62)) - 0.036;
+            return max(box, -min(topNotch, sideNotch));
+          }
+          void main() {
+            float dTicket = ticketSDF(vUv);
+            if (dTicket > 0.004) discard;
+            float edgeAlpha = 1.0 - smoothstep(-0.003, 0.004, dTicket);
+            bool isBack = !gl_FrontFacing;
+            vec2 uv = isBack ? vec2(1.0 - vUv.x, vUv.y) : vUv;
+            vec3 masks = texture2D(uMaskMap, uv).rgb;
+            float charMask = masks.r * 0.84;
+            float foilMask = masks.g;
+            vec2 pOff = vViewDirTS.xy * 0.018 * (1.0 - charMask);
+            vec3 baseColor = mix(texture2D(uBaseMap, clamp(uv - pOff, 0.002, 0.998)).rgb, texture2D(uBaseMap, uv).rgb, charMask);
+            if (isBack) {
+              float lum = dot(baseColor, vec3(0.299, 0.587, 0.114));
+              float brush = sin(uv.y * 280.0) * 0.014 + sin(uv.x * 160.0) * 0.005;
+              baseColor = mix(vec3(0.068, 0.072, 0.095), vec3(0.19, 0.20, 0.24), lum * 0.72) + brush;
+              charMask = 0.15;
+              foilMask = max(foilMask * 0.5, smoothstep(0.46, 0.68, lum) * 0.42);
+            }
+            vec2 aspectUv = uv * vec2(1.0, 2.11);
+            vec3 lightDir = normalize(vec3(uTilt.x * 1.55 + 0.18, uTilt.y * 1.55 + 0.32, 1.25));
+            vec3 halfVec = normalize(vViewDirTS + lightDir);
+            float sparkle = 0.0;
+            float phase = 0.0;
+            if (uPatternType == 0) {
+              vec3 g = voronoiGlass(aspectUv, uGrainScale * 0.55);
+              sparkle = smoothstep(0.38, 0.94, pow(max(dot(normalize(vec3(g.xy * 0.70, 1.0)), halfVec), 0.0), 32.0));
+              phase = dot(uv, vec2(1.6, 1.0)) + (uTilt.x + uTilt.y) * 1.25 + g.z * 0.55;
+            } else if (uPatternType == 1) {
+              vec3 g1 = voronoiGlass(aspectUv, uGrainScale * 1.55);
+              sparkle = smoothstep(0.40, 0.95, pow(max(dot(normalize(vec3(g1.xy * 0.78, 1.0)), halfVec), 0.0), 46.0)) * 1.25;
+              phase = dot(uv, vec2(2.2, 1.4)) + (uTilt.x - uTilt.y) * 1.4 + g1.z * 0.32;
+            } else if (uPatternType == 2) {
+              float s = sin((aspectUv.y * uGrainScale * 3.8 + aspectUv.x * 10.0) + uTilt.x * 5.5);
+              sparkle = smoothstep(0.30, 0.90, pow(max(dot(normalize(vec3(s * 0.42, 0.1, 1.0)), halfVec), 0.0), 22.0)) * (0.55 + 0.45 * s);
+              phase = aspectUv.y * 2.5 + uTilt.y * 1.6 + s * 0.16;
+            } else {
+              sparkle = pow(max(dot(vec3(0.0, 0.0, 1.0), halfVec), 0.0), 20.0) * 0.65;
+              phase = dot(vViewDirTS, vec3(0.0, 0.0, 1.0)) * 2.2 + (uTilt.x * 1.3 + uTilt.y * 1.1) + length(uv - 0.5) * 1.4;
+            }
+
+            vec3 irid = mix(thinFilmSpectrum(phase), mix(uColorPrimary, uColorSecondary, uv.y), 0.42);
+            float frameMask = 1.0 - smoothstep(0.0, 0.0022, min(abs(dTicket + 0.030) - 0.0024, abs(dTicket + 0.042) - 0.0010));
+            float sweep = uv.x * 0.82 + uv.y * 0.46 - (uTilt.x + uTilt.y * 0.72) * 0.92;
+            float glare = exp(-pow((sweep - 0.52) * 6.5, 2.0)) * 0.36 + exp(-pow((sweep - 0.34) * 18.0, 2.0)) * 0.22;
+            float totalFoil = clamp(foilMask * uFoilIntensity + frameMask * 0.92, 0.0, 1.30);
+            float holoMask = mix(1.0, 0.07, charMask) + totalFoil * 0.65;
+
+            float baseLuma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+            float lightPaper = smoothstep(0.48, 0.88, baseLuma);
+            float addBudget = mix(1.0, 0.28, lightPaper);
+
+            vec3 col = baseColor * mix(0.96, 0.93, lightPaper);
+            vec3 holoTerm = irid * (0.04 + sparkle * 0.68) * holoMask * uHoloIntensity;
+            col = mix(col, col * mix(vec3(1.0), irid * 1.18, 0.45), lightPaper * 0.28 * uHoloIntensity);
+            col += holoTerm * addBudget;
+
+            vec3 foilBaseTint = mix(uColorSecondary * 0.62, vec3(0.76, 0.64, 0.44), 0.45);
+            vec3 foilSpecTint = mix(uColorSecondary, vec3(1.0, 0.96, 0.86), 0.55);
+            float foilBlend = clamp(totalFoil * 0.62, 0.0, 0.82);
+            col = mix(col, foilBaseTint, foilBlend * mix(0.18, 0.52, lightPaper));
+            col += foilSpecTint * totalFoil * (0.10 + sparkle * 0.95 + glare * 0.88) * mix(1.0, 0.48, lightPaper);
+
+            col += vec3(0.98, 0.97, 0.95) * glare * (0.28 + 0.28 * (1.0 - charMask)) * mix(1.0, 0.35, lightPaper);
+            col += vec3(0.96, 0.91, 0.82) * (1.0 - smoothstep(-0.006, -0.001, dTicket)) * 0.48;
+
+            col = col / (vec3(1.0) + max(col - vec3(0.82), vec3(0.0)) * 0.85);
+            gl_FragColor = vec4(col, edgeAlpha);
+          }
+        `,
+        uniforms: sharedUniforms,
+        transparent: true,
+        side: THREE.DoubleSide
+      })
+    );
+    ticketGroup.add(ticketMesh);
+
+    // 镭射票背面专属蚀刻铭牌层
+    const ticketBackMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+    const ticketBackPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 2.74), ticketBackMat);
+    ticketBackPlate.position.set(0, 0, -0.008);
+    ticketBackPlate.rotation.y = Math.PI;
+    ticketBackPlate.renderOrder = 6;
+    ticketGroup.add(ticketBackPlate);
+
+    const ticketTraitDecor = new THREE.Group();
+    ticketGroup.add(ticketTraitDecor);
+    scene.add(ticketGroup);
+
+    // --- 5B. 12mm 厚砖流沙亚克力麻将（含 IOR 折射景深视差） ---
+    const mahjongGroup = new THREE.Group();
+    mahjongGroup.visible = false;
+    scene.add(mahjongGroup);
+
+    const MJ_W = 1.68, MJ_H = 2.52, MJ_RAD = 0.16;
+    const mjClip = `
+      float mahjongBoxSDF(vec2 uv) {
+        vec2 p = (uv - 0.5) * vec2(1.68, 2.52);
+        vec2 q = abs(p) - vec2(0.80, 1.22) + 0.14;
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.14;
+      }
+      vec2 remapMJ(vec2 uv) { return vec2(uv.x, (uv.y - 0.5) * 0.76 + 0.5); }
+    `;
+
+    const mjBack = new THREE.Mesh(new THREE.PlaneGeometry(MJ_W, MJ_H), new THREE.ShaderMaterial({
+      vertexShader: commonVS,
+      fragmentShader: `
+        ${precisionHeader}
+        uniform sampler2D uBaseMap;
+        uniform vec2 uTilt;
+        uniform int uPatternType;
+        uniform float uHoloIntensity;
+        uniform float uGrainScale;
+        uniform vec3 uColorPrimary;
+        uniform vec3 uColorSecondary;
+        varying vec2 vUv;
+        varying vec3 vViewDirTS;
+        ${holoLib}
+        ${mjClip}
+        void main() {
+          if (mahjongBoxSDF(vUv) > 0.0) discard;
+          // 12mm 亚克力折射底图景深视差
+          vec2 iorUv = clamp(remapMJ(vUv) - vViewDirTS.xy * 0.032, 0.004, 0.996);
+          vec3 baseCol = texture2D(uBaseMap, iorUv).rgb * 0.86;
+          vec3 halfVec = normalize(vViewDirTS + normalize(vec3(uTilt * 1.45, 1.2)));
+          float sparkle = 0.0;
+          float phase = dot(vUv, vec2(1.5, 1.1)) + (uTilt.x + uTilt.y) * 1.3;
+          if (uPatternType == 0 || uPatternType == 1) {
+            vec3 g = voronoiGlass(vUv * vec2(1.0, 1.5), uGrainScale * (uPatternType == 1 ? 1.4 : 0.55));
+            sparkle = smoothstep(0.32, 0.92, pow(max(dot(normalize(vec3(g.xy * 0.72, 1.0)), halfVec), 0.0), 28.0));
+            phase += g.z * 0.52;
+          } else {
+            float s = sin(vUv.y * 55.0 + uTilt.x * 5.0);
+            sparkle = smoothstep(0.28, 0.88, pow(max(dot(vec3(0.0, 0.0, 1.0), halfVec), 0.0), 18.0)) * (0.55 + 0.45 * s);
+          }
+          vec3 irid = mix(thinFilmSpectrum(phase), mix(uColorPrimary, uColorSecondary, vUv.y), 0.42);
+          float mjLuma = dot(baseCol, vec3(0.299, 0.587, 0.114));
+          float mjBudget = mix(1.0, 0.30, smoothstep(0.48, 0.88, mjLuma));
+          vec3 mjCol = baseCol + irid * (0.055 + sparkle * 0.72) * uHoloIntensity * mjBudget;
+          mjCol = mjCol / (vec3(1.0) + max(mjCol - vec3(0.84), vec3(0.0)) * 0.85);
+          gl_FragColor = vec4(mjCol, 1.0);
+        }
+      `,
+      uniforms: sharedUniforms,
+      side: THREE.DoubleSide
+    }));
+    mjBack.position.z = -0.105; mjBack.renderOrder = 1;
+    mahjongGroup.add(mjBack);
+
+    const meniscus = new THREE.Mesh(new THREE.PlaneGeometry(MJ_W, MJ_H), new THREE.ShaderMaterial({
+      vertexShader: commonVS,
+      fragmentShader: `
+        ${precisionHeader}
+        uniform float uTime;
+        uniform float uWaveAngle;
+        uniform float uWaveLevel;
+        uniform float uWaveRipple;
+        uniform vec3 uColorPrimary;
+        uniform vec3 uColorSecondary;
+        varying vec2 vUv;
+        ${mjClip}
+        void main() {
+          if (mahjongBoxSDF(vUv) > 0.0) discard;
+          vec2 p = (vUv - 0.5) * vec2(1.68, 2.52);
+          float c = cos(uWaveAngle), s = sin(uWaveAngle);
+          vec2 rp = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+          float w = sin(rp.x * 5.2 + uTime * 3.0) * (0.022 + uWaveRipple * 0.062) + cos(rp.x * 10.5 - uTime * 4.4) * (0.011 + uWaveRipple * 0.028);
+          float m = rp.y - (uWaveLevel + w);
+          float line = exp(-abs(m) * 48.0) * 0.72;
+          float low = 1.0 - smoothstep(-0.04, 0.04, m);
+          gl_FragColor = vec4(mix(uColorPrimary, uColorSecondary, smoothstep(-1.1, 0.5, rp.y)) * low * 0.18 + mix(uColorSecondary, vec3(1.0), 0.65) * line, low * 0.15 + line * 0.62);
+        }
+      `,
+      uniforms: sharedUniforms,
+      transparent: true,
+      depthWrite: false
+    }));
+    meniscus.position.z = -0.05; meniscus.renderOrder = 2;
+    mahjongGroup.add(meniscus);
+
+    const sandGeo = new THREE.BufferGeometry();
+    const sandPos = new Float32Array(PARTICLE_COUNT * 3);
+    const sandAttrs = new Float32Array(PARTICLE_COUNT * 4);
+    const sandParticles = [];
+    const NUM_BINS = 36;
+    const sedimentBins = new Float32Array(NUM_BINS);
+    const sizeBoost = IS_MOBILE ? 1.22 : 1.0;
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const px = (Math.random() - 0.5) * 1.48;
+      const py = -1.16 + Math.pow(Math.random(), 1.4) * 1.65;
+      const pz = (i % 10 < 7) ? (-0.025 + (Math.random() - 0.5) * 0.02) : (0.055 + (Math.random() - 0.5) * 0.015);
+      sandPos[i * 3] = px; sandPos[i * 3 + 1] = py; sandPos[i * 3 + 2] = pz;
+      sandAttrs[i * 4] = ((i % 14 === 0) ? (1.7 + Math.random() * 0.9) : (0.72 + Math.random() * 0.76)) * sizeBoost;
+      sandAttrs[i * 4 + 1] = Math.random();
+      sandAttrs[i * 4 + 2] = Math.random() * 6.28;
+      sandAttrs[i * 4 + 3] = (i % 10 === 0) ? 1.0 : 0.0;
+      sandParticles.push({ x: px, y: py, vx: 0, vy: 0, mass: 0.45 + Math.random() * 0.85, phase: Math.random() * 6.28, adhesionDelay: 0 });
+    }
+    sandGeo.setAttribute('position', new THREE.BufferAttribute(sandPos, 3));
+    sandGeo.setAttribute('aAttr', new THREE.BufferAttribute(sandAttrs, 4));
+
+    const sandPoints = new THREE.Points(sandGeo, new THREE.ShaderMaterial({
+      vertexShader: `
+        attribute vec4 aAttr;
+        uniform float uTime;
+        uniform vec2 uTilt;
+        uniform float uPixelRatio;
+        varying vec4 vAttr;
+        varying float vSparkle;
+        void main() {
+          vAttr = aAttr;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mvPos;
+          float tumble = aAttr.z + uTime * (2.0 + aAttr.y * 2.8) + position.y * 5.8 + (uTilt.x + uTilt.y) * 4.8;
+          vSparkle = pow(max(0.0, sin(tumble)), 16.0);
+          gl_PointSize = aAttr.x * (5.8 + vSparkle * 5.0) * uPixelRatio * (4.6 / -mvPos.z);
+        }
+      `,
+      fragmentShader: `
+        ${precisionHeader}
+        uniform vec3 uColorPrimary;
+        uniform vec3 uColorSecondary;
+        varying vec4 vAttr;
+        varying float vSparkle;
+        void main() {
+          vec2 uv = gl_PointCoord * 2.0 - 1.0;
+          float r = length(uv);
+          if (r > 1.0) discard;
+          float a = 0.0;
+          if (vAttr.w > 0.5) {
+            float star = min(abs(uv.x), abs(uv.y));
+            a = max((1.0 - smoothstep(0.0, 0.24, star)) * (1.0 - smoothstep(0.18, 1.0, r)), 1.0 - smoothstep(0.0, 0.42, r));
+          } else {
+            vec2 p = abs(uv);
+            a = 1.0 - smoothstep(0.68, 0.92, max(dot(p, normalize(vec2(1.0, 1.732))), p.x));
+          }
+          if (a < 0.05) discard;
+          // 物理云母金属片着色：非受光角呈深邃金属底色，受光角爆发锐利星芒高光，杜绝底部堆积过曝死白
+          vec3 baseCol = mix(uColorPrimary, uColorSecondary, vAttr.y);
+          float facetShade = 0.36 + 0.34 * fract(vAttr.z * 1.73 + vAttr.y * 2.1);
+          float rim = smoothstep(0.45, 0.95, r) * 0.28;
+          vec3 metalCol = baseCol * facetShade + uColorSecondary * rim;
+          vec3 finalCol = mix(metalCol, vec3(1.0, 0.97, 0.90), vSparkle * 0.92);
+          gl_FragColor = vec4(finalCol, a * (0.76 + vSparkle * 0.24));
+        }
+      `,
+      uniforms: sharedUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending
+    }));
+    sandPoints.renderOrder = 4;
+    mahjongGroup.add(sandPoints);
+
+    const mjChar = new THREE.Mesh(new THREE.PlaneGeometry(MJ_W, MJ_H), new THREE.ShaderMaterial({
+      vertexShader: commonVS,
+      fragmentShader: `
+        ${precisionHeader}
+        uniform sampler2D uBaseMap;
+        uniform sampler2D uMaskMap;
+        uniform vec2 uTilt;
+        uniform float uFoilIntensity;
+        uniform vec3 uColorSecondary;
+        varying vec2 vUv;
+        varying vec3 vViewDirTS;
+        ${mjClip}
+        void main() {
+          if (mahjongBoxSDF(vUv) > 0.0) discard;
+          // 悬浮人物层反向微视差，强化 12mm 厚砖立体悬浮感
+          vec2 tuv = clamp(remapMJ(vUv) + vViewDirTS.xy * 0.011, 0.004, 0.996);
+          vec3 masks = texture2D(uMaskMap, tuv).rgb;
+          float fgAlpha = smoothstep(0.18, 0.62, masks.b);
+          if (fgAlpha < 0.05) discard;
+          vec3 baseCol = texture2D(uBaseMap, tuv).rgb;
+          float sp = pow(max(0.0, sin(dot(vUv, vec2(18.0, 26.0)) + (uTilt.x + uTilt.y) * 5.8)), 10.0);
+          vec3 gold = mix(uColorSecondary, vec3(1.0, 0.96, 0.86), 0.5) * masks.g * uFoilIntensity * (0.30 + sp * 0.85);
+          float cLuma = dot(baseCol, vec3(0.299, 0.587, 0.114));
+          vec3 cCol = baseCol + gold * mix(1.0, 0.38, smoothstep(0.5, 0.88, cLuma));
+          cCol = cCol / (vec3(1.0) + max(cCol - vec3(0.84), vec3(0.0)) * 0.85);
+          gl_FragColor = vec4(cCol, fgAlpha * 0.95);
+        }
+      `,
+      uniforms: sharedUniforms,
+      transparent: true,
+      depthWrite: false
+    }));
+    mjChar.position.z = 0.025; mjChar.renderOrder = 3;
+    mahjongGroup.add(mjChar);
+
+    const acrylicShape = new THREE.Shape();
+    const hw = MJ_W * 0.5, hh = MJ_H * 0.5;
+    acrylicShape.moveTo(-hw + MJ_RAD, -hh);
+    acrylicShape.lineTo(hw - MJ_RAD, -hh); acrylicShape.quadraticCurveTo(hw, -hh, hw, -hh + MJ_RAD);
+    acrylicShape.lineTo(hw, hh - MJ_RAD); acrylicShape.quadraticCurveTo(hw, hh, hw - MJ_RAD, hh);
+    acrylicShape.lineTo(-hw + MJ_RAD, hh); acrylicShape.quadraticCurveTo(-hw, hh, -hw, hh - MJ_RAD);
+    acrylicShape.lineTo(-hw, -hh + MJ_RAD); acrylicShape.quadraticCurveTo(-hw, -hh, -hw + MJ_RAD, -hh);
+
+    const acrylicGeo = new THREE.ExtrudeGeometry(acrylicShape, {
+      depth: 0.22, bevelEnabled: true, bevelSegments: IS_MOBILE ? 3 : 5, steps: 1, bevelSize: 0.032, bevelThickness: 0.032
+    });
+    acrylicGeo.center();
+
+    const acrylicShell = new THREE.Mesh(acrylicGeo, new THREE.ShaderMaterial({
+      vertexShader: `
+        varying vec3 vNormalWS;
+        varying vec3 vViewDirWS;
+        varying vec3 vLocalPos;
+        void main() {
+          vLocalPos = position;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vNormalWS = normalize(mat3(modelMatrix) * normal);
+          vViewDirWS = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        ${precisionHeader}
+        uniform vec2 uTilt;
+        uniform vec3 uColorPrimary;
+        uniform vec3 uColorSecondary;
+        varying vec3 vNormalWS;
+        varying vec3 vViewDirWS;
+        varying vec3 vLocalPos;
+        ${holoLib}
+        void main() {
+          float ndotv = abs(dot(vNormalWS, vViewDirWS));
+          float fresnel = pow(1.0 - ndotv, 2.8);
+          float isSide = 1.0 - smoothstep(0.35, 0.88, abs(vNormalWS.z));
+          vec3 prism = thinFilmSpectrum((vLocalPos.x * 1.4 + vLocalPos.y * 1.1) + (uTilt.x - uTilt.y) * 2.0 + ndotv * 1.8);
+          vec3 tint = mix(vec3(0.90, 0.94, 0.98), mix(uColorPrimary, uColorSecondary, 0.5), 0.30);
+          vec3 h1 = normalize(normalize(vec3(1.4 + uTilt.x * 2.0, 2.3 + uTilt.y * 2.0, 3.2)) + vViewDirWS);
+          float spec = pow(max(dot(vNormalWS, h1), 0.0), 64.0);
+          float sweep = vLocalPos.x * 0.72 + vLocalPos.y * 0.44 - (uTilt.x + uTilt.y * 0.8) * 1.15;
+          float glare = exp(-pow((sweep - 0.1) * 5.2, 2.0)) * 0.24 * (1.0 - isSide);
+          vec2 p = abs(vLocalPos.xy);
+          float border = (1.0 - isSide) * (1.0 - smoothstep(0.0, 0.007, abs(max(p.x - 0.74, p.y - 1.15))));
+          vec3 col = mix(tint, prism, 0.36 * isSide) * (fresnel * 0.80 + isSide * 0.50) + vec3(1.0, 0.98, 0.95) * (spec * 1.38 + glare + border * 0.58);
+          gl_FragColor = vec4(col, clamp(isSide * 0.54 + fresnel * 0.48 + spec * 0.84 + glare + border * 0.45, 0.03, 0.86));
+        }
+      `,
+      uniforms: sharedUniforms,
+      transparent: true,
+      depthWrite: false
+    }));
+    acrylicShell.renderOrder = 6;
+    mahjongGroup.add(acrylicShell);
+
+    const mahjongTraitDecor = new THREE.Group();
+    mahjongGroup.add(mahjongTraitDecor);
+
+    // 暗房展柜底部焦散微光影（为悬浮藏品提供空间锚定）
+    const vitrineGlowMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 0.95),
+      new THREE.ShaderMaterial({
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          ${precisionHeader}
+          uniform vec3 uColorPrimary;
+          uniform vec3 uColorSecondary;
+          uniform vec2 uTilt;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            p.x -= uTilt.x * 0.18;
+            float r = length(p * vec2(1.0, 1.9));
+            float core = exp(-r * r * 3.2) * 0.34;
+            float halo = exp(-r * r * 1.3) * 0.16;
+            vec3 col = mix(uColorPrimary, uColorSecondary, vUv.x) * (core + halo);
+            gl_FragColor = vec4(col, (core + halo) * 0.9);
+          }
+        `,
+        uniforms: sharedUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      })
+    );
+    vitrineGlowMesh.position.set(0, -1.78, -0.45);
+    scene.add(vitrineGlowMesh);
+
+    // 3D 极细光学星环
+    const burstRingMat = new THREE.MeshBasicMaterial({
+      color: 0xe8d5b5, transparent: true, opacity: 0.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+    });
+    const burstRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.215, 64), burstRingMat);
+    burstRingMesh.position.z = 0.35;
+    scene.add(burstRingMesh);
+
+    // 暗房极微浮尘
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPos = new Float32Array(56 * 3);
+    for (let i = 0; i < 56; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 6.4;
+      dustPos[i * 3 + 1] = (Math.random() - 0.5) * 6.4;
+      dustPos[i * 3 + 2] = -1.6 + (Math.random() - 0.5) * 2.2;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xe8d5b5, size: 0.028, transparent: true, opacity: 0.24 }));
+    scene.add(dustPoints);
+
+    // ============================================================================
+    // 6. 奢品烫金鉴定标、背面金属蚀刻板 & 附魔 3D 装饰
+    // ============================================================================
+    function createBadgeTexture(rarityObj, serialStr) {
+      const c = document.createElement('canvas');
+      c.width = 360; c.height = 128;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 360, 128);
+      grad.addColorStop(0, rarityObj.colors[0]);
+      grad.addColorStop(0.5, rarityObj.colors[1]);
+      grad.addColorStop(1, rarityObj.colors[2]);
+
+      ctx.fillStyle = 'rgba(10, 11, 16, 0.86)';
+      ctx.strokeStyle = grad; ctx.lineWidth = 3.5;
+      drawRoundedRectPath(ctx, 8, 8, 344, 112, 18);
+      ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1;
+      drawRoundedRectPath(ctx, 16, 16, 328, 96, 12);
+      ctx.stroke();
+
+      ctx.fillStyle = grad;
+      ctx.font = '700 38px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.fillText(rarityObj.label, 180, 66);
+
+      ctx.fillStyle = 'rgba(242, 241, 237, 0.78)';
+      ctx.font = '600 16px monospace';
+      ctx.fillText(`${rarityObj.sub} · ${serialStr}`, 180, 96);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      return tex;
+    }
+
+    function createTicketBackplateTexture(roll) {
+      const c = document.createElement('canvas');
+      c.width = 480; c.height = 1060;
+      const ctx = c.getContext('2d');
+
+      ctx.strokeStyle = 'rgba(232, 213, 181, 0.34)';
+      ctx.lineWidth = 2;
+      drawRoundedRectPath(ctx, 20, 20, 440, 1020, 22);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+      ctx.lineWidth = 1;
+      drawRoundedRectPath(ctx, 32, 32, 416, 996, 14);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(232, 213, 181, 0.65)';
+      ctx.font = '600 17px monospace';
+      ctx.fillText('ATELIER GUZI // ARCHIVAL BACKPLATE', 240, 108);
+
+      // 中心极简天文徽记
+      ctx.save();
+      ctx.translate(240, 390);
+      ctx.strokeStyle = 'rgba(232, 213, 181, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 118, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(0, 0, 88, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = roll.rarity.colors[0];
+      ctx.font = '700 62px Georgia, serif';
+      ctx.fillText(roll.rarity.code, 0, 16);
+      ctx.fillStyle = 'rgba(242, 241, 237, 0.72)';
+      ctx.font = '600 18px monospace';
+      ctx.fillText(`${roll.score} PTS`, 0, 52);
+      ctx.restore();
+
+      // 工艺参数蚀刻铭文
+      ctx.strokeStyle = 'rgba(232, 213, 181, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(86, 586); ctx.lineTo(394, 586);
+      ctx.stroke();
+
+      const lines = [
+        `EDITION · ${roll.serial}`,
+        `OPTICS  · ${roll.pattern.name}`,
+        `FOILING · ${roll.foil.name}`,
+        `PALETTE · ${roll.colorway.name}`,
+        `FINISH  · ${roll.trait.name}`
+      ];
+      ctx.fillStyle = 'rgba(238, 235, 228, 0.76)';
+      ctx.font = '500 20px monospace';
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 240, 646 + idx * 44);
+      });
+
+      // 底部防伪微条码
+      ctx.fillStyle = 'rgba(232, 213, 181, 0.42)';
+      for (let bx = 110; bx < 370; bx += 11) {
+        const bw = ((bx * 13 + roll.score) % 6) + 2;
+        ctx.fillRect(bx, 906, bw, 46);
+      }
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.font = '500 14px monospace';
+      ctx.fillText('VERIFIED OPTICAL SPECIMEN', 240, 984);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.LinearFilter;
+      return tex;
+    }
+
+    const badgeMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+    const ticketBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.22), badgeMat);
+    ticketBadge.position.set(0.32, 1.33, 0.012); ticketBadge.renderOrder = 7;
+    ticketGroup.add(ticketBadge);
+
+    const mahjongBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.23), badgeMat);
+    mahjongBadge.position.set(0.41, 1.00, 0.149); mahjongBadge.renderOrder = 8;
+    mahjongGroup.add(mahjongBadge);
+
+    const DECOR_TEX = {};
+    (function buildDecorTextures() {
+      const make = (fn, w = 160, h = 160) => {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        fn(c.getContext('2d'), w, h);
+        const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; return t;
+      };
+      DECOR_TEX.gem = make((ctx) => {
+        ctx.translate(80, 80);
+        const g = ctx.createLinearGradient(-40, -40, 40, 40);
+        g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#dce9f2'); g.addColorStop(1, '#e8d5b5');
+        ctx.fillStyle = g; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, -54); ctx.lineTo(36, 0); ctx.lineTo(0, 54); ctx.lineTo(-36, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(18,20,28,0.22)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, -54); ctx.lineTo(0, 54); ctx.moveTo(-36, 0); ctx.lineTo(36, 0); ctx.stroke();
+      });
+      DECOR_TEX.wing = make((ctx) => {
+        ctx.translate(80, 80);
+        const g = ctx.createLinearGradient(-50, -45, 50, 45);
+        g.addColorStop(0, '#f2dfb8'); g.addColorStop(0.5, '#d6b4c8'); g.addColorStop(1, '#a9b8dc');
+        ctx.fillStyle = g; ctx.strokeStyle = '#fff5e0'; ctx.lineWidth = 2.2;
+        [-1, 1].forEach((d) => {
+          ctx.beginPath(); ctx.ellipse(d * 28, -14, 30, 19, d * -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(d * 20, 18, 20, 14, d * 0.45, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      });
+      DECOR_TEX.crown = make((ctx) => {
+        ctx.translate(80, 80);
+        const g = ctx.createLinearGradient(0, -45, 0, 45);
+        g.addColorStop(0, '#faf0d7'); g.addColorStop(0.5, '#e2c287'); g.addColorStop(1, '#b58d4d');
+        ctx.fillStyle = g; ctx.strokeStyle = '#fff8eb'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(-42, 30); ctx.lineTo(-48, -22); ctx.lineTo(-18, 6);
+        ctx.lineTo(0, -40); ctx.lineTo(18, 6); ctx.lineTo(48, -22); ctx.lineTo(42, 30); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      });
+      DECOR_TEX.sign = make((ctx, w, h) => {
+        const g = ctx.createLinearGradient(20, 0, w - 20, h);
+        g.addColorStop(0, '#f7ebd2'); g.addColorStop(0.5, '#dfc088'); g.addColorStop(1, '#f2dfb8');
+        ctx.strokeStyle = g; ctx.lineWidth = 5.5; ctx.lineCap = 'round';
+        ctx.shadowColor = 'rgba(232, 213, 181, 0.65)'; ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(42, 102); ctx.bezierCurveTo(96, 28, 132, 132, 196, 56);
+        ctx.bezierCurveTo(238, 22, 260, 112, 338, 66);
+        ctx.stroke();
+        ctx.fillStyle = '#f5e8cc'; ctx.font = 'italic 600 22px Georgia, serif';
+        ctx.fillText('Atelier Autograph', 108, 132);
+      }, 380, 150);
+    })();
+
+    function clearGroup(grp) {
+      while (grp.children.length > 0) {
+        const m = grp.children.pop();
+        if (m.geometry) m.geometry.dispose();
+        if (m.material) m.material.dispose();
+      }
+    }
+
+    function applyTraitDecorations(roll) {
+      clearGroup(ticketTraitDecor);
+      clearGroup(mahjongTraitDecor);
+      const isMJ = roll.carrier.id === 'mahjong';
+      const grp = isMJ ? mahjongTraitDecor : ticketTraitDecor;
+      const z = isMJ ? 0.15 : 0.014;
+      const bw = isMJ ? 0.68 : 0.56;
+      const bh = isMJ ? 1.06 : 1.38;
+
+      const addSprite = (tex, x, y, w, h, rot = 0) => {
+        const m = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+        );
+        m.position.set(x, y, z);
+        m.rotation.z = rot;
+        m.renderOrder = 9;
+        grp.add(m);
+      };
+
+      if (roll.trait.id === 'gems') {
+        addSprite(DECOR_TEX.gem, -bw, bh, 0.20, 0.20, 0.18);
+        addSprite(DECOR_TEX.gem, bw, -bh, 0.20, 0.20, -0.18);
+        addSprite(DECOR_TEX.gem, -bw, -bh, 0.16, 0.16, -0.25);
+      } else if (roll.trait.id === 'wings') {
+        addSprite(DECOR_TEX.wing, -bw * 0.9, bh * 0.88, 0.32, 0.32, 0.22);
+        addSprite(DECOR_TEX.wing, bw * 0.9, -bh * 0.85, 0.28, 0.28, -0.32);
+        addSprite(DECOR_TEX.gem, -bw * 0.85, -bh * 0.88, 0.18, 0.18, 0.1);
+      } else if (roll.trait.id === 'crown') {
+        addSprite(DECOR_TEX.crown, -bw * 0.88, bh * 0.9, 0.28, 0.28, -0.2);
+        addSprite(DECOR_TEX.gem, bw * 0.88, -bh * 0.88, 0.20, 0.20, 0.22);
+        addSprite(DECOR_TEX.sign, 0.0, -bh * 0.78, 0.92, 0.36, -0.03);
+      }
+    }
+
+    const backdropEl = document.getElementById('studio-backdrop');
+    const revealVeil = document.getElementById('reveal-veil');
+    const historyListEl = document.getElementById('history-list');
+    const archiveCountEl = document.getElementById('archive-count');
+
+    function renderArchiveHistory() {
+      archiveCountEl.textContent = String(rollHistory.length);
+      historyListEl.innerHTML = rollHistory.map((item) => {
+        const isActive = currentRoll && item.uid === currentRoll.uid;
+        return `
+          <button class="history-item ${isActive ? 'active' : ''}" data-uid="${item.uid}">
+            <div class="history-left">
+              <span class="rarity-seal" style="background:${item.rarity.sealBg};color:${item.rarity.sealText};">${item.rarity.code}</span>
+              <div class="history-info">
+                <div class="history-title">${item.rarity.label} · ${item.serial}</div>
+                <div class="history-traits">${item.carrier.short} / ${item.pattern.short} / ${item.colorway.short} / ${item.trait.short}</div>
+              </div>
+            </div>
+            <span class="history-score">${item.score} PT</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    historyListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.history-item');
+      if (!btn) return;
+      const uid = Number(btn.dataset.uid);
+      const found = rollHistory.find((r) => r.uid === uid);
+      if (found) {
+        applyRollToScene(found, false, false);
+        asmr.playTicketSnap();
+        closeArchiveDrawer();
+        showToast(`已切回藏品 · ${found.rarity.code} ${found.serial}`);
+      }
+    });
+
+    function applyRollToScene(roll, celebrate = false, recordToHistory = true) {
+      currentRoll = roll;
+      if (recordToHistory && !rollHistory.some((r) => r.uid === roll.uid)) {
+        rollHistory.unshift(roll);
+        if (rollHistory.length > 24) rollHistory.pop();
+      }
+      renderArchiveHistory();
+
+      const isMJ = roll.carrier.id === 'mahjong';
+      ticketGroup.visible = !isMJ;
+      mahjongGroup.visible = isMJ;
+      vitrineGlowMesh.position.y = isMJ ? -1.52 : -1.86;
+      state.viscosity = roll.viscosity;
+      updateCameraDistance();
+
+      backdropEl.style.setProperty('--ambient-tint', roll.colorway.ambient);
+
+      sharedUniforms.uPatternType.value = roll.pattern.id;
+      sharedUniforms.uGrainScale.value = roll.pattern.grain;
+      sharedUniforms.uHoloIntensity.value = roll.foil.holo;
+      sharedUniforms.uFoilIntensity.value = roll.foil.foil;
+      sharedUniforms.uColorPrimary.value.set(roll.colorway.p);
+      sharedUniforms.uColorSecondary.value.set(roll.colorway.s);
+
+      if (badgeMat.map) badgeMat.map.dispose();
+      badgeMat.map = createBadgeTexture(roll.rarity, roll.serial);
+      badgeMat.needsUpdate = true;
+
+      if (ticketBackMat.map) ticketBackMat.map.dispose();
+      ticketBackMat.map = createTicketBackplateTexture(roll);
+      ticketBackMat.needsUpdate = true;
+
+      applyTraitDecorations(roll);
+
+      const tagEl = document.getElementById('top-rarity-tag');
+      tagEl.textContent = roll.rarity.code;
+      tagEl.style.background = roll.rarity.sealBg;
+      tagEl.style.color = roll.rarity.sealText;
+
+      document.getElementById('top-rarity-meta').innerHTML =
+        `<span>${roll.score} PT</span><span class="sep">/</span><span class="serial">${roll.serial}</span>`;
+      document.getElementById('plaque-grade').textContent = roll.rarity.label;
+      document.getElementById('traits-score').textContent = String(roll.score);
+      document.getElementById('flip-btn').textContent = isMJ ? '翻转洗沙' : '翻看背面';
+      document.getElementById('interact-hint').textContent = isMJ
+        ? '拖拽折光 · 双击洗沙 · 甩动唤起星河漩涡'
+        : '拖拽扫光 · 双击翻看蚀刻背板 · 轻敲微震';
+
+      const grid = document.getElementById('traits-grid');
+      const items = [
+        { k: '载体', v: roll.carrier.short,  t: roll.carrier.tier },
+        { k: '光栅', v: roll.pattern.short,  t: roll.pattern.tier },
+        { k: '烫金', v: roll.foil.short,     t: roll.foil.tier },
+        { k: '色系', v: roll.colorway.short, t: roll.colorway.tier },
+        { k: '附魔', v: roll.trait.short,    t: roll.trait.tier }
+      ];
+      grid.innerHTML = items.map((it) => `
+        <div class="trait-cell tier-${it.t}">
+          <span class="trait-indicator"></span>
+          <span class="trait-label">${it.k}</span>
+          <span class="trait-val">${it.v}</span>
+        </div>
+      `).join('');
+
+      if (celebrate) {
+        revealVeil.classList.add('flash');
+        setTimeout(() => revealVeil.classList.remove('flash'), 90);
+
+        haptic(roll.rarity.superRare ? [18, 45, 28] : [14]);
+        asmr.playRarityReveal(roll.rarity.code);
+        state.burstRingAnim = 1.0;
+        burstRingMat.color.set(roll.rarity.colors[0]);
+        spawnScreenBurst(window.innerWidth * 0.5, window.innerHeight * 0.43, roll.rarity.superRare ? 28 : 16, roll.rarity.colors);
+
+        if (isMJ) triggerQuicksandVortex();
+        else { state.flipOffsetY += Math.PI * 2; state.flexVel += 2.6; asmr.playTicketSnap(); }
+
+        const banner = document.getElementById('rarity-banner');
+        document.getElementById('banner-dot').style.background = roll.rarity.colors[0];
+        document.getElementById('banner-dot').style.boxShadow = `0 0 10px ${roll.rarity.colors[0]}`;
+        document.getElementById('banner-text').textContent = `鉴定启封 · ${roll.rarity.label} · ${roll.score} PT`;
+        banner.classList.add('show');
+        clearTimeout(applyRollToScene.t);
+        applyRollToScene.t = setTimeout(() => banner.classList.remove('show'), 3200);
+      }
+    }
+
+    // ============================================================================
+    // 7. 高定哑光钛银铝箔盲袋（渐进拉扯物理张力 + 碎金撕口火花）
+    // ============================================================================
+    const blindOverlay = document.getElementById('blindbag-overlay');
+    const bagCanvas = document.getElementById('blindbag-canvas');
+    const bagCtx = bagCanvas.getContext('2d');
+    const bagState = { open: false, tearing: false, progress: 0, ripAnim: 0, completing: false, lastX: 0, tensionTilt: 0 };
+
+    function openBlindBag() {
+      asmr.unlock();
+      bagState.open = true;
+      bagState.tearing = false;
+      bagState.completing = false;
+      bagState.progress = 0;
+      bagState.ripAnim = 0;
+      bagState.tensionTilt = 0;
+      blindOverlay.classList.add('show');
+      drawBlindBag();
+    }
+
+    function drawBlindBag() {
+      if (!bagState.open) return;
+      const w = bagCanvas.width, h = bagCanvas.height;
+      bagCtx.clearRect(0, 0, w, h);
+
+      const tearY = 178;
+      const tearX = 52 + bagState.progress * (w - 104);
+      const flyOff = bagState.ripAnim * 260;
+      const bodyDrop = bagState.ripAnim * 165;
+      const alpha = Math.max(0, 1 - bagState.ripAnim * 1.12);
+
+      bagCtx.save();
+      bagCtx.globalAlpha = alpha;
+      // 拉扯过程中的细微物理张力偏斜
+      bagCtx.translate(w * 0.5, h * 0.55);
+      bagCtx.rotate(bagState.tensionTilt);
+      bagCtx.translate(-w * 0.5, -h * 0.55);
+
+      // 袋身
+      bagCtx.save();
+      bagCtx.translate(0, bodyDrop);
+      const bodyGrad = bagCtx.createLinearGradient(44, tearY, w - 44, h - 40);
+      bodyGrad.addColorStop(0, '#1f222b');
+      bodyGrad.addColorStop(0.28, '#363b48');
+      bodyGrad.addColorStop(0.52, '#222630');
+      bodyGrad.addColorStop(0.78, '#2d313d');
+      bodyGrad.addColorStop(1, '#14161c');
+      bagCtx.fillStyle = bodyGrad;
+      bagCtx.beginPath();
+      bagCtx.moveTo(46, tearY);
+      bagCtx.lineTo(w - 46, tearY);
+      bagCtx.lineTo(w - 46, h - 56);
+      for (let x = w - 46; x >= 46; x -= 20) {
+        bagCtx.lineTo(x - 10, h - 42);
+        bagCtx.lineTo(x - 20, h - 56);
+      }
+      bagCtx.closePath();
+      bagCtx.fill();
+
+      bagCtx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+      bagCtx.fillRect(46, tearY, 26, h - tearY - 56);
+      bagCtx.fillRect(w - 72, tearY, 26, h - tearY - 56);
+
+      bagCtx.strokeStyle = 'rgba(232, 213, 181, 0.34)';
+      bagCtx.lineWidth = 2;
+      bagCtx.strokeRect(92, 248, w - 184, h - 356);
+
+      bagCtx.fillStyle = '#e8d5b5';
+      bagCtx.textAlign = 'center';
+      bagCtx.font = '600 18px monospace';
+      bagCtx.fillText('ATELIER SPECIMEN // SEALED', w / 2, 326);
+
+      bagCtx.fillStyle = '#f4f2ed';
+      bagCtx.font = '700 54px Georgia, serif';
+      bagCtx.fillText('ARCHIVAL', w / 2, 444);
+      bagCtx.fillText('EDITION', w / 2, 514);
+
+      bagCtx.strokeStyle = 'rgba(232, 213, 181, 0.45)';
+      bagCtx.lineWidth = 1.5;
+      bagCtx.beginPath();
+      bagCtx.moveTo(w / 2 - 70, 560);
+      bagCtx.lineTo(w / 2 + 70, 560);
+      bagCtx.stroke();
+
+      bagCtx.fillStyle = 'rgba(232, 213, 181, 0.85)';
+      bagCtx.font = '500 24px sans-serif';
+      bagCtx.fillText('五维工艺随机铸造 · 按品相定级', w / 2, 622);
+
+      bagCtx.fillStyle = 'rgba(180, 185, 198, 0.65)';
+      bagCtx.font = '600 18px monospace';
+      bagCtx.fillText('R  ·  SR  ·  SSR  ·  UR  ·  SP', w / 2, 680);
+
+      bagCtx.fillStyle = 'rgba(232, 213, 181, 0.42)';
+      for (let bx = 186; bx < w - 186; bx += 13) {
+        const bw = ((bx * 7) % 7) + 2;
+        bagCtx.fillRect(bx, 780, bw, 56);
+      }
+      bagCtx.restore();
+
+      // 撕裂瞬间暖白金缝隙光
+      if (bagState.progress > 0.02) {
+        const g = bagCtx.createLinearGradient(46, tearY - 18, tearX, tearY + 18);
+        g.addColorStop(0, '#f5e4c2');
+        g.addColorStop(0.65, '#fffaf0');
+        g.addColorStop(1, '#ffffff');
+        bagCtx.save();
+        bagCtx.shadowColor = '#f2dfb8';
+        bagCtx.shadowBlur = 26;
+        bagCtx.fillStyle = g;
+        bagCtx.beginPath();
+        bagCtx.moveTo(46, tearY - 4 - bagState.progress * 15);
+        bagCtx.lineTo(tearX, tearY);
+        bagCtx.lineTo(46, tearY + 6 + bagState.progress * 9);
+        bagCtx.closePath();
+        bagCtx.fill();
+        bagCtx.restore();
+      }
+
+      // 顶部锯齿封条
+      bagCtx.save();
+      bagCtx.translate(w - 46, tearY - flyOff);
+      bagCtx.rotate(-bagState.progress * 0.26 - bagState.ripAnim * 0.62);
+      bagCtx.translate(-(w - 46), -tearY);
+      const topGrad = bagCtx.createLinearGradient(46, 56, w - 46, tearY);
+      topGrad.addColorStop(0, '#2a2e39');
+      topGrad.addColorStop(0.5, '#464c5c');
+      topGrad.addColorStop(1, '#1e212a');
+      bagCtx.fillStyle = topGrad;
+      bagCtx.beginPath();
+      bagCtx.moveTo(46, 66);
+      for (let x = 46; x <= w - 46; x += 20) {
+        bagCtx.lineTo(x + 10, 50);
+        bagCtx.lineTo(x + 20, 66);
+      }
+      bagCtx.lineTo(w - 46, tearY);
+      bagCtx.lineTo(46, tearY);
+      bagCtx.closePath();
+      bagCtx.fill();
+
+      bagCtx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      bagCtx.lineWidth = 1.5;
+      bagCtx.beginPath();
+      bagCtx.moveTo(46, tearY - 1);
+      bagCtx.lineTo(w - 46, tearY - 1);
+      bagCtx.stroke();
+      bagCtx.restore();
+
+      // 香槟金发丝撕口引导
+      if (!bagState.completing) {
+        bagCtx.save();
+        bagCtx.strokeStyle = 'rgba(232, 213, 181, 0.72)';
+        bagCtx.lineWidth = 2.5;
+        bagCtx.setLineDash([12, 10]);
+        bagCtx.beginPath();
+        bagCtx.moveTo(tearX, tearY);
+        bagCtx.lineTo(w - 46, tearY);
+        bagCtx.stroke();
+        bagCtx.setLineDash([]);
+
+        bagCtx.fillStyle = '#efe0c4';
+        bagCtx.shadowColor = 'rgba(232, 213, 181, 0.55)';
+        bagCtx.shadowBlur = 14;
+        bagCtx.beginPath();
+        bagCtx.arc(tearX, tearY, 18, 0, Math.PI * 2);
+        bagCtx.fill();
+
+        bagCtx.fillStyle = '#12100d';
+        bagCtx.font = 'bold 16px sans-serif';
+        bagCtx.textAlign = 'center';
+        bagCtx.fillText('→', tearX, tearY + 6);
+        bagCtx.restore();
+      }
+      bagCtx.restore();
+    }
+
+    function finishBlindBagTear() {
+      if (bagState.completing) return;
+      bagState.completing = true;
+      bagState.progress = 1.0;
+      bagState.tensionTilt = 0;
+
+      const newRoll = rollGachaConfig();
+
+      const step = () => {
+        bagState.ripAnim += 0.068;
+        drawBlindBag();
+        if (bagState.ripAnim < 1.0) requestAnimationFrame(step);
+        else {
+          bagState.open = false;
+          blindOverlay.classList.remove('show');
+          applyRollToScene(newRoll, true, true);
+        }
+      };
+      requestAnimationFrame(step);
+    }
+
+    bagCanvas.addEventListener('pointerdown', (e) => {
+      if (bagState.completing) return;
+      e.preventDefault();
+      asmr.unlock();
+      bagState.tearing = true;
+      bagState.lastX = e.clientX;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!bagState.open || !bagState.tearing || bagState.completing) return;
+      const rect = bagCanvas.getBoundingClientRect();
+      const dx = e.clientX - bagState.lastX;
+      bagState.lastX = e.clientX;
+      if (dx > 0) {
+        const deltaProg = dx / (rect.width * 0.88);
+        bagState.progress = THREE.MathUtils.clamp(bagState.progress + deltaProg, 0, 1);
+        bagState.tensionTilt = Math.min(0.032, deltaProg * 0.45);
+        asmr.playFoilTear(bagState.progress, deltaProg * 22);
+        if (deltaProg > 0.015) {
+          haptic(6);
+          const sparkX = rect.left + (52 + bagState.progress * (bagCanvas.width - 104)) * (rect.width / bagCanvas.width);
+          const sparkY = rect.top + 178 * (rect.height / bagCanvas.height);
+          spawnScreenBurst(sparkX, sparkY, 2, ['#f5e4c2', '#ffffff']);
+        }
+        drawBlindBag();
+        if (bagState.progress >= 0.82) finishBlindBagTear();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (bagState.tearing) {
+        bagState.tearing = false;
+        bagState.tensionTilt = 0;
+        drawBlindBag();
+      }
+    });
+    window.addEventListener('pointercancel', () => {
+      bagState.tearing = false;
+      bagState.tensionTilt = 0;
+    });
+
+    document.getElementById('gacha-btn').addEventListener('click', openBlindBag);
+    document.getElementById('quick-rip-btn').addEventListener('click', () => {
+      asmr.playFoilTear(0.5, 2.0);
+      haptic(12);
+      finishBlindBagTear();
+    });
+    document.getElementById('cancel-bag-btn').addEventListener('click', () => {
+      bagState.open = false;
+      blindOverlay.classList.remove('show');
+    });
+
+    // ============================================================================
+    // 8. 流沙物理仿真 + 液面惯性振荡 + 无跳变相对拖拽
+    // ============================================================================
+    const state = {
+      isDragging: false,
+      pointerId: null,
+      maxDragDisp: 0,
+      downX: 0, downY: 0, lastX: 0,
+      dragBaseRotX: 0, dragBaseRotY: 0,
+      shakeAccum: 0,
+      autoSweep: true,
+      gyroEnabled: false,
+      gyroCalibrated: false,
+      gyroBaseBeta: 45,
+      gyroBaseGamma: 0,
+      gyroReceived: false,
+      gyroTiltZ: 0,
+      targetRotX: 0, targetRotY: 0,
+      currRotX: 0, currRotY: 0, currRotZ: 0, targetRotZ: 0,
+      velX: 0, velY: 0, velZ: 0,
+      flipOffsetY: 0,
+      flexVal: 0, flexVel: 0,
+      waveAngleCurr: 0, waveAngleVel: 0,
+      viscosity: 0.9,
+      waveRipple: 0,
+      fallingRatio: 0,
+      avgFallSpeed: 0,
+      vortexTimer: 0,
+      knockBounce: 0,
+      burstRingAnim: 0
+    };
+
+    function triggerQuicksandFlip() {
+      state.targetRotZ += Math.PI;
+      state.waveRipple = 1.05;
+      haptic([12, 30, 10]);
+      asmr.playAcrylicClack(1.0, true);
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const p = sandParticles[i];
+        p.adhesionDelay = Math.random() * 0.35 + (Math.sin(p.x * 5.5 + i * 0.02) * 0.5 + 0.5) * 0.52;
+      }
+    }
+
+    function triggerQuicksandVortex() {
+      state.vortexTimer = 2.5;
+      state.waveRipple = 1.3;
+      state.knockBounce = 0.11;
+      haptic([15, 25, 18]);
+      asmr.playAcrylicClack(0.85, false);
+      asmr.playVortexChime();
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const p = sandParticles[i];
+        p.adhesionDelay = 0;
+        const ang = Math.atan2(p.y, p.x) + Math.PI * 0.5;
+        const kick = 1.35 + Math.random() * 1.65;
+        p.vx += Math.cos(ang) * kick + (Math.random() - 0.5) * 0.65;
+        p.vy += Math.sin(ang) * kick + (Math.random() - 0.5) * 0.65;
+      }
+    }
+
+    function updateQuicksandPhysics(dt, elapsed) {
+      const zAng = state.currRotZ + state.currRotY * 0.28 + (state.gyroEnabled ? state.gyroTiltZ : 0);
+      const gx = -Math.sin(zAng), gy = -Math.cos(zAng);
+
+      // 液面真实惯性晃动阻尼弹簧
+      const targetWaveAng = -zAng;
+      state.waveAngleVel += ((targetWaveAng - state.waveAngleCurr) * 42 - state.waveAngleVel * 5.2) * dt;
+      state.waveAngleCurr += state.waveAngleVel * dt;
+      sharedUniforms.uWaveAngle.value = state.waveAngleCurr;
+
+      state.waveRipple = Math.max(0.0, state.waveRipple - dt * 0.62);
+      sharedUniforms.uWaveRipple.value = state.waveRipple + Math.abs(state.velZ) * 0.12 + Math.abs(state.waveAngleVel) * 0.16;
+
+      const isVortex = state.vortexTimer > 0;
+      if (isVortex) state.vortexTimer = Math.max(0, state.vortexTimer - dt);
+
+      sedimentBins.fill(0);
+      const halfW = 0.73, halfH = 1.15;
+      const posAttr = sandGeo.attributes.position;
+      const arr = posAttr.array;
+      const stackStep = IS_MOBILE ? 0.0080 : 0.0044;
+      let activeCnt = 0, spdSum = 0;
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const p = sandParticles[i];
+        let settled = false;
+
+        if (isVortex) {
+          const dist = Math.hypot(p.x, p.y) + 0.08;
+          const str = Math.min(1.0, state.vortexTimer * 0.6) * 2.35;
+          p.vx += ((-p.y / dist) * str + (p.x / dist) * (0.48 - dist) * 0.7 - p.vx * 0.9) * dt * 2.8;
+          p.vy += ((p.x / dist) * str + (p.y / dist) * (0.48 - dist) * 0.7 - p.vy * 0.9) * dt * 2.8;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+        } else if (p.adhesionDelay > 0) {
+          p.adhesionDelay -= dt;
+          p.x += gx * 0.04 * dt; p.y += gy * 0.04 * dt;
+        } else {
+          const swirl = Math.sin(elapsed * 3.2 + p.phase + p.y * 7.2) * 0.15;
+          p.vx += (gx * p.mass * 0.85 * state.viscosity - gy * swirl - p.vx) * 4.2 * dt;
+          p.vy += (gy * p.mass * 0.85 * state.viscosity + gx * swirl - p.vy) * 4.2 * dt;
+          p.x += p.vx * dt; p.y += p.vy * dt;
+        }
+
+        const binIdx = Math.floor(THREE.MathUtils.clamp((p.x + halfW) / (halfW * 2), 0, 0.999) * NUM_BINS);
+        const stackH = Math.min(0.42, sedimentBins[binIdx]);
+
+        if (!isVortex) {
+          if (gy < -0.15 && p.y <= -halfH + stackH) {
+            p.y = -halfH + stackH; p.vy *= -0.05; p.vx *= 0.82; sedimentBins[binIdx] += stackStep; settled = true;
+          } else if (gy > 0.15 && p.y >= halfH - stackH) {
+            p.y = halfH - stackH; p.vy *= -0.05; p.vx *= 0.82; sedimentBins[binIdx] += stackStep; settled = true;
+          }
+        }
+
+        if (p.x < -halfW) { p.x = -halfW; p.vx *= -0.4; }
+        if (p.x > halfW)  { p.x = halfW;  p.vx *= -0.4; }
+        if (p.y < -halfH) { p.y = -halfH; p.vy *= -0.4; }
+        if (p.y > halfH)  { p.y = halfH;  p.vy *= -0.4; }
+
+        if (!settled && p.adhesionDelay <= 0) {
+          const spd = Math.hypot(p.vx, p.vy);
+          if (spd > 0.06) { activeCnt++; spdSum += spd; }
+        }
+        arr[i * 3] = p.x; arr[i * 3 + 1] = p.y;
+      }
+      state.fallingRatio = activeCnt / PARTICLE_COUNT;
+      state.avgFallSpeed = activeCnt > 0 ? spdSum / activeCnt : 0;
+      posAttr.needsUpdate = true;
+    }
+
+    let lastTapTime = 0;
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (bagState.open || archiveDrawer.classList.contains('show')) return;
+      asmr.unlock();
+      state.isDragging = true;
+      state.pointerId = e.pointerId;
+      state.maxDragDisp = 0;
+      state.downX = e.clientX; state.downY = e.clientY; state.lastX = e.clientX;
+      state.dragBaseRotX = state.targetRotX;
+      state.dragBaseRotY = state.targetRotY;
+      state.autoSweep = false;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.isDragging || e.pointerId !== state.pointerId || bagState.open) return;
+      const disp = Math.hypot(e.clientX - state.downX, e.clientY - state.downY);
+      if (disp > state.maxDragDisp) state.maxDragDisp = disp;
+
+      const dxStep = Math.abs(e.clientX - state.lastX);
+      state.lastX = e.clientX;
+      if (currentRoll && currentRoll.carrier.id === 'mahjong' && dxStep > 32) {
+        state.shakeAccum += dxStep;
+        if (state.shakeAccum > 230 && state.vortexTimer < 0.5) {
+          state.shakeAccum = 0;
+          triggerQuicksandVortex();
+          showToast('已触发流沙星河漩涡');
+        }
+      }
+
+      // 相对增量拖拽：落手零跳变，丝滑阻尼边界
+      const normDx = (e.clientX - state.downX) / Math.max(window.innerWidth * 0.45, 220);
+      const normDy = (e.clientY - state.downY) / Math.max(window.innerHeight * 0.45, 260);
+      state.targetRotY = THREE.MathUtils.clamp(state.dragBaseRotY + normDx * 0.68, -0.68, 0.68);
+      state.targetRotX = THREE.MathUtils.clamp(state.dragBaseRotX + normDy * 0.48, -0.48, 0.48);
+    });
+
+    function endDrag(e) {
+      if (!state.isDragging || (e.pointerId !== undefined && e.pointerId !== state.pointerId)) return;
+      state.isDragging = false;
+      state.pointerId = null;
+      state.targetRotX = 0; state.targetRotY = 0;
+
+      if (state.maxDragDisp < 12 && currentRoll) {
+        const now = performance.now();
+        const isMJ = currentRoll.carrier.id === 'mahjong';
+        if (now - lastTapTime < 300) {
+          if (isMJ) triggerQuicksandFlip();
+          else {
+            asmr.playTicketSnap();
+            haptic(10);
+            state.flexVel += 2.2;
+            state.flipOffsetY = state.flipOffsetY === 0 ? Math.PI : 0;
+          }
+        } else {
+          state.knockBounce = 0.085;
+          haptic(8);
+          if (isMJ) {
+            asmr.playAcrylicClack(0.55, false);
+            state.waveRipple = Math.min(1.0, state.waveRipple + 0.42);
+            state.waveAngleVel += (Math.random() > 0.5 ? 1 : -1) * 1.6;
+          } else {
+            asmr.playTicketSnap();
+            state.flexVel += 1.6;
+          }
+          spawnScreenBurst(e.clientX, e.clientY, 7, currentRoll.rarity.colors);
+        }
+        lastTapTime = now;
+      }
+      clearTimeout(endDrag.t);
+      endDrag.t = setTimeout(() => { if (!state.isDragging && !state.gyroEnabled) state.autoSweep = true; }, 3000);
+    }
+
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+
+    // ============================================================================
+    // 9. 按钮交互、藏品档案匣、拖拽换图 & 美术馆“品相鉴定证书”合成器
+    // ============================================================================
+    const toastEl = document.getElementById('toast');
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast.t);
+      showToast.t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    const archiveDrawer = document.getElementById('archive-drawer');
+    function openArchiveDrawer() {
+      asmr.unlock();
+      renderArchiveHistory();
+      archiveDrawer.classList.add('show');
+    }
+    function closeArchiveDrawer() {
+      archiveDrawer.classList.remove('show');
+    }
+    document.getElementById('archive-btn').addEventListener('click', openArchiveDrawer);
+    document.getElementById('close-archive-btn').addEventListener('click', closeArchiveDrawer);
+    archiveDrawer.addEventListener('click', (e) => {
+      if (e.target === archiveDrawer) closeArchiveDrawer();
+    });
+
+    // 3 幅典藏预设底片切换
+    const presetRow = document.getElementById('preset-row');
+    presetRow.addEventListener('click', (e) => {
+      const btn = e.target.closest('.preset-btn');
+      if (!btn) return;
+      const key = btn.dataset.preset;
+      presetRow.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      const { baseCanvas, maskCanvas } = processImageChannels(createPresetArtwork(key));
+      baseTexture.image = baseCanvas; baseTexture.needsUpdate = true;
+      maskTexture.image = maskCanvas; maskTexture.needsUpdate = true;
+      asmr.playTicketSnap();
+      haptic(8);
+      closeArchiveDrawer();
+      const names = { eclipse: '月蚀 · 黑曜', celadon: '青瓷 · 宣纸', astrolabe: '星盘 · 鎏金' };
+      showToast(`已切换典藏底片：${names[key] || key}`);
+    });
+
+    document.getElementById('clean-btn').addEventListener('click', () => document.body.classList.add('clean-mode'));
+    document.getElementById('exit-clean-btn').addEventListener('click', () => document.body.classList.remove('clean-mode'));
+
+    const asmrBtn = document.getElementById('asmr-btn');
+    asmrBtn.addEventListener('click', () => {
+      const on = asmr.toggle();
+      asmrBtn.classList.toggle('active', on);
+      if (on) asmr.playAcrylicClack(0.55, false);
+      showToast(on ? '声学反馈已开启' : '声学反馈已静音');
+    });
+
+    document.getElementById('flip-btn').addEventListener('click', () => {
+      if (!currentRoll) return;
+      if (currentRoll.carrier.id === 'mahjong') triggerQuicksandFlip();
+      else {
+        asmr.playTicketSnap();
+        haptic(10);
+        state.flexVel += 2.2;
+        state.flipOffsetY = state.flipOffsetY === 0 ? Math.PI : 0;
+      }
+    });
+
+    function loadCustomImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('请拖入或选择有效的图片文件');
+        return;
+      }
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const { baseCanvas, maskCanvas } = processImageChannels(img);
+        baseTexture.image = baseCanvas; baseTexture.needsUpdate = true;
+        maskTexture.image = maskCanvas; maskTexture.needsUpdate = true;
+        presetRow.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+        URL.revokeObjectURL(objUrl);
+        openBlindBag();
+      };
+      img.onerror = () => { URL.revokeObjectURL(objUrl); showToast('图片读取失败，请更换一张壁纸'); };
+      img.src = objUrl;
+    }
+
+    const fileInput = document.getElementById('file-input');
+    document.getElementById('upload-btn').addEventListener('click', () => { asmr.unlock(); fileInput.click(); });
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      loadCustomImageFile(file);
+      fileInput.value = '';
+    });
+
+    // 桌面端拖拽换壁纸支持
+    const dropOverlay = document.getElementById('drop-overlay');
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dropOverlay.classList.add('show');
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) dropOverlay.classList.remove('show');
+    });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.remove('show');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) loadCustomImageFile(file);
+    });
+
+    // 键盘快捷操作（桌面端无缝赏析）
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.code === 'Escape') {
+        document.body.classList.remove('clean-mode');
+        closeArchiveDrawer();
+        posterModal.classList.remove('show');
+        if (bagState.open && !bagState.completing) {
+          bagState.open = false;
+          blindOverlay.classList.remove('show');
+        }
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        document.getElementById('flip-btn').click();
+      } else if (e.key === 'r' || e.key === 'R') {
+        if (!bagState.open) openBlindBag();
+      } else if (e.key === 'c' || e.key === 'C') {
+        document.body.classList.toggle('clean-mode');
+      } else if (e.key === 'm' || e.key === 'M') {
+        asmrBtn.click();
+      }
+    });
+
+    const gyroBtn = document.getElementById('gyro-btn');
+    let gyroCheckTimer = null;
+
+    gyroBtn.addEventListener('click', async () => {
+      asmr.unlock();
+
+      if (state.gyroEnabled) {
+        state.gyroEnabled = false;
+        state.gyroCalibrated = false;
+        state.gyroTiltZ = 0;
+        state.targetRotX = 0;
+        state.targetRotY = 0;
+        state.autoSweep = true;
+        clearTimeout(gyroCheckTimer);
+        gyroBtn.classList.remove('active');
+        showToast('体感已关闭');
+        return;
+      }
+
+      if (typeof window.DeviceOrientationEvent === 'undefined') {
+        return showToast('当前设备不支持陀螺仪，可直接拖拽赏析');
+      }
+
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const permO = await DeviceOrientationEvent.requestPermission();
+          if (permO !== 'granted') return showToast('未授予陀螺仪权限，请在系统设置中允许');
+          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            await DeviceMotionEvent.requestPermission().catch(() => {});
+          }
+        } catch (err) {
+          return showToast('iOS 体感需在 HTTPS 独立网页中开启');
+        }
+      }
+
+      state.gyroEnabled = true;
+      state.gyroCalibrated = false;
+      state.gyroReceived = false;
+      state.autoSweep = false;
+      gyroBtn.classList.add('active');
+      showToast('体感已校准：轻倾手机扫光，摇晃唤起流沙漩涡');
+
+      clearTimeout(gyroCheckTimer);
+      gyroCheckTimer = setTimeout(() => {
+        if (state.gyroEnabled && !state.gyroReceived) {
+          state.gyroEnabled = false;
+          state.autoSweep = true;
+          gyroBtn.classList.remove('active');
+          showToast('未检测到手机陀螺仪信号，可直接拖拽赏析');
+        }
+      }, 1400);
+    });
+
+    function handleDeviceOrientation(e) {
+      if (!state.gyroEnabled) return;
+      if (typeof e.beta !== 'number' || typeof e.gamma !== 'number') return;
+
+      state.gyroReceived = true;
+      clearTimeout(gyroCheckTimer);
+
+      const screenAngle = (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number')
+        ? window.screen.orientation.angle
+        : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+      let beta = e.beta;
+      let gamma = e.gamma;
+      if (screenAngle === 90) { const t = beta; beta = -gamma; gamma = t; }
+      else if (screenAngle === -90 || screenAngle === 270) { const t = beta; beta = gamma; gamma = -t; }
+
+      if (!state.gyroCalibrated) {
+        state.gyroBaseBeta = beta;
+        state.gyroBaseGamma = gamma;
+        state.gyroCalibrated = true;
+      }
+
+      const dGamma = THREE.MathUtils.clamp(gamma - state.gyroBaseGamma, -32, 32);
+      const dBeta = THREE.MathUtils.clamp(beta - state.gyroBaseBeta, -30, 30);
+
+      const aimY = (dGamma / 28) * 0.62;
+      const aimX = (dBeta / 26) * 0.46;
+      state.targetRotY += (aimY - state.targetRotY) * 0.28;
+      state.targetRotX += (aimX - state.targetRotX) * 0.28;
+      state.gyroTiltZ += (THREE.MathUtils.degToRad(dGamma * 1.15) - state.gyroTiltZ) * 0.2;
+    }
+
+    window.addEventListener('deviceorientation', handleDeviceOrientation, true);
+
+    let lastShakeTime = 0;
+    window.addEventListener('devicemotion', (e) => {
+      if (!state.gyroEnabled || !currentRoll || currentRoll.carrier.id !== 'mahjong') return;
+      const acc = e.accelerationIncludingGravity || e.acceleration;
+      if (!acc) return;
+      const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
+      const now = performance.now();
+      if (mag > 19 && now - lastShakeTime > 1200 && state.vortexTimer < 0.5) {
+        lastShakeTime = now;
+        triggerQuicksandVortex();
+        showToast('摇晃触发星河漩涡');
+      }
+    }, true);
+
+    const posterModal = document.getElementById('poster-modal');
+    const posterImg = document.getElementById('poster-img');
+    const posterDownload = document.getElementById('poster-download');
+
+    document.getElementById('poster-btn').addEventListener('click', () => {
+      if (!currentRoll) return;
+      asmr.playTicketSnap();
+
+      renderer.render(scene, camera);
+
+      const pw = 900, ph = 1440;
+      const pc = document.createElement('canvas');
+      pc.width = pw; pc.height = ph;
+      const ctx = pc.getContext('2d');
+
+      const bg = ctx.createRadialGradient(pw * 0.5, ph * 0.36, 40, pw * 0.5, ph * 0.44, ph * 0.78);
+      bg.addColorStop(0, '#181a22');
+      bg.addColorStop(1, '#07080b');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, pw, ph);
+
+      // 细微胶片质感噪点
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.018)';
+      for (let i = 0; i < 900; i++) {
+        ctx.fillRect(Math.random() * pw, Math.random() * ph, 2, 2);
+      }
+
+      // 外框渐变发丝线
+      const borderGrad = ctx.createLinearGradient(28, 28, pw - 28, ph - 28);
+      borderGrad.addColorStop(0, currentRoll.rarity.colors[0]);
+      borderGrad.addColorStop(0.5, 'rgba(232, 213, 181, 0.22)');
+      borderGrad.addColorStop(1, currentRoll.rarity.colors[1]);
+      ctx.strokeStyle = borderGrad;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(28, 28, pw - 56, ph - 56);
+
+      // 顶部策展编号与鉴定日期
+      const dtStr = (currentRoll.createdAt || new Date()).toISOString().slice(0, 10);
+      ctx.fillStyle = 'rgba(232, 213, 181, 0.78)';
+      ctx.font = '600 18px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('ATELIER GUZI // ARCHIVAL GRADING', 58, 72);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.50)';
+      ctx.fillText(`${dtStr} · ${currentRoll.serial}`, pw - 58, 72);
+
+      // 居中绘制 WebGL 3D 藏品实拍
+      const glCanvas = renderer.domElement;
+      const drawAreaH = 980;
+      const scale = Math.min((pw - 96) / glCanvas.width, drawAreaH / glCanvas.height);
+      const dw = glCanvas.width * scale, dh = glCanvas.height * scale;
+      ctx.drawImage(glCanvas, (pw - dw) * 0.5, (drawAreaH - dh) * 0.5 + 56, dw, dh);
+
+      // 底部美术馆藏品鉴定铭牌
+      const cardY = 1048;
+      ctx.fillStyle = 'rgba(13, 14, 19, 0.94)';
+      ctx.strokeStyle = 'rgba(232, 213, 181, 0.34)';
+      ctx.lineWidth = 1.5;
+      drawRoundedRectPath(ctx, 52, cardY, pw - 104, 326, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = currentRoll.rarity.colors[0];
+      ctx.font = '700 44px Georgia, serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(currentRoll.rarity.label, 88, cardY + 76);
+
+      ctx.fillStyle = '#e8d5b5';
+      ctx.font = '700 34px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${currentRoll.score} PTS`, pw - 88, cardY + 72);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(88, cardY + 106);
+      ctx.lineTo(pw - 88, cardY + 106);
+      ctx.stroke();
+
+      const traits = [
+        ['载体', currentRoll.carrier.name],
+        ['光栅', currentRoll.pattern.name],
+        ['烫金', currentRoll.foil.name],
+        ['色系', currentRoll.colorway.name],
+        ['附魔', currentRoll.trait.name]
+      ];
+      const innerW = pw - 176;
+      const colW = innerW / 5;
+      traits.forEach(([k, v], i) => {
+        const cx = 88 + colW * i + colW * 0.5;
+        if (i > 0) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.beginPath();
+          ctx.moveTo(88 + colW * i, cardY + 136);
+          ctx.lineTo(88 + colW * i, cardY + 236);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#7e828f';
+        ctx.font = '500 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(k, cx, cardY + 168);
+
+        ctx.fillStyle = '#f2f1ed';
+        ctx.font = '600 22px sans-serif';
+        ctx.fillText(v, cx, cardY + 216);
+      });
+
+      // 底部防伪微条码与认证铭文
+      ctx.fillStyle = 'rgba(232, 213, 181, 0.35)';
+      for (let bx = 88; bx < 224; bx += 7) {
+        const bw = ((bx * 11 + currentRoll.score) % 4) + 1.5;
+        ctx.fillRect(bx, cardY + 266, bw, 28);
+      }
+      ctx.fillStyle = 'rgba(156, 160, 172, 0.72)';
+      ctx.font = '500 16px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('VERIFIED BY ATELIER GUZI · 5-AXIS OPTICAL SPECIMEN', pw - 88, cardY + 286);
+
+      const url = pc.toDataURL('image/png');
+      posterImg.src = url;
+      posterDownload.href = url;
+      posterDownload.download = `atelier-guzi-${currentRoll.rarity.code}-${currentRoll.serial}.png`;
+      posterModal.classList.add('show');
+    });
+
+    document.getElementById('close-poster-btn').addEventListener('click', () => posterModal.classList.remove('show'));
+
+    // ============================================================================
+    // 10. 启动初始化与 60fps 阻尼渲染循环
+    // ============================================================================
+    applyRollToScene(rollGachaConfig(), false, true);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      sharedUniforms.uTime.value = elapsed;
+      state.shakeAccum = Math.max(0, state.shakeAccum - dt * 220);
+
+      if (state.autoSweep && !state.isDragging && !state.gyroEnabled) {
+        state.targetRotY = Math.sin(elapsed * 0.95) * 0.30;
+        state.targetRotX = Math.cos(elapsed * 0.72) * 0.16;
+      }
+
+      const isMJ = currentRoll && currentRoll.carrier.id === 'mahjong';
+      const goalY = state.targetRotY + (isMJ ? 0 : state.flipOffsetY);
+      state.velX += ((state.targetRotX - state.currRotX) * 120 - state.velX * 15.0) * dt;
+      state.velY += ((goalY - state.currRotY) * 120 - state.velY * 15.0) * dt;
+      state.velZ += ((state.targetRotZ - state.currRotZ) * 88 - state.velZ * 12.2) * dt;
+
+      state.currRotX += state.velX * dt;
+      state.currRotY += state.velY * dt;
+      state.currRotZ += state.velZ * dt;
+
+      // 票面弹性微弯阻尼
+      state.flexVel += (-state.flexVal * 165 - state.flexVel * 11.5) * dt;
+      state.flexVal += state.flexVel * dt;
+      sharedUniforms.uFlex.value = THREE.MathUtils.clamp(state.flexVal, -1.2, 1.2);
+
+      // 暗房环境主光随倾斜微弱追踪
+      const spotX = (50 + THREE.MathUtils.clamp(state.currRotY - (isMJ ? 0 : state.flipOffsetY), -0.8, 0.8) * 14).toFixed(1);
+      const spotY = (38 + THREE.MathUtils.clamp(state.currRotX, -0.6, 0.6) * 12).toFixed(1);
+      backdropEl.style.setProperty('--spot-x', `${spotX}%`);
+      backdropEl.style.setProperty('--spot-y', `${spotY}%`);
+
+      state.knockBounce *= Math.pow(0.001, dt);
+      const scalePop = 1.0 + Math.sin(state.knockBounce * Math.PI * 5) * state.knockBounce * 0.42;
+      const hoverY = Math.sin(elapsed * 1.45) * 0.024;
+
+      if (state.burstRingAnim > 0) {
+        state.burstRingAnim = Math.max(0, state.burstRingAnim - dt * 1.25);
+        const sc = 0.6 + (1 - state.burstRingAnim) * 10.5;
+        burstRingMesh.scale.set(sc, sc, 1);
+        burstRingMat.opacity = Math.pow(state.burstRingAnim, 1.4) * 0.62;
+      }
+
+      if (isMJ) {
+        mahjongGroup.rotation.set(state.currRotX, state.currRotY, state.currRotZ);
+        mahjongGroup.position.y = hoverY;
+        mahjongGroup.scale.setScalar(scalePop);
+        sharedUniforms.uTilt.value.set(state.currRotY * 1.35, state.currRotX * 1.35);
+        updateQuicksandPhysics(dt, elapsed);
+      } else {
+        ticketGroup.rotation.set(state.currRotX, state.currRotY, 0);
+        ticketGroup.position.y = hoverY;
+        ticketGroup.scale.setScalar(scalePop);
+        sharedUniforms.uTilt.value.set((state.currRotY - state.flipOffsetY) * 1.35, state.currRotX * 1.35);
+      }
+
+      const audioLvl = asmr.updateContinuous(isMJ, state.fallingRatio, state.avgFallSpeed, Math.hypot(state.velX, state.velY, state.velZ));
+      if (audioDotEl && asmr.enabled) audioDotEl.style.transform = `scale(${(1 + (audioLvl || 0) * 0.75).toFixed(2)})`;
+
+      dustPoints.rotation.y = elapsed * 0.022;
+      renderer.render(scene, camera);
+      updateAndDrawFx();
+    }
+
+    window.addEventListener('resize', () => {
+      updateCameraDistance();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      renderer.setPixelRatio(dpr);
+      sharedUniforms.uPixelRatio.value = dpr;
+      resizeFxCanvas();
+    });
+
+    animate();
+  </script>
+</body>
+</html>

@@ -1,0 +1,2326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>苍原孤镖 · 敦煌岩彩 3D 丝路战术沙盘</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312151e'/%3E%3Cpolygon points='16,5 26,16 16,27 6,16' fill='none' stroke='%23d9a85b' stroke-width='2.2'/%3E%3Ccircle cx='16' cy='16' r='4.2' fill='%2332a89c'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --ink-bg: rgba(14, 17, 24, 0.86);
+      --ink-surface: rgba(24, 28, 38, 0.90);
+      --hairline: rgba(228, 198, 146, 0.16);
+      --hairline-strong: rgba(228, 198, 146, 0.34);
+      --parchment: #efeae0;
+      --muted: #989fa9;
+      --cinnabar: #d95238;
+      --ochre: #d9a85b;
+      --malachite: #32a89c;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #121826 0%, #242d40 42%, #594b45 78%, #947455 100%);
+      color: var(--parchment);
+    }
+
+    /* Subtle 2.5% mineral paper grain over viewport */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0.028;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    #game-canvas-container {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+      touch-action: none;
+    }
+
+    /* Soft cinema vignette framing the illuminated diorama */
+    .vignette-frame {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2;
+      background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(9, 11, 17, 0.56) 100%);
+    }
+
+    .glass-panel {
+      background: var(--ink-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--hairline);
+      border-top-color: var(--hairline-strong);
+      box-shadow: 0 12px 32px rgba(6, 8, 13, 0.56);
+    }
+
+    .glass-chip {
+      background: var(--ink-surface);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      transition: all 0.18s var(--ease-spring);
+    }
+    .glass-chip:hover {
+      border-color: rgba(217, 168, 91, 0.48);
+      background: rgba(34, 40, 54, 0.94);
+      transform: translateY(-1px);
+    }
+    .glass-chip.active {
+      background: rgba(217, 168, 91, 0.16);
+      border-color: rgba(217, 168, 91, 0.78);
+      box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.16);
+    }
+    .glass-chip.active-teal {
+      background: rgba(50, 168, 156, 0.18);
+      border-color: rgba(94, 214, 200, 0.72);
+      box-shadow: inset 0 1px 0 rgba(210, 255, 248, 0.16);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #e05c41 0%, #bd3f27 100%);
+      border: 1px solid rgba(255, 208, 186, 0.36);
+      box-shadow: 0 6px 18px rgba(217, 82, 56, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      transition: transform 0.15s var(--ease-spring), filter 0.15s ease;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.45); }
+
+    .btn-gold {
+      background: linear-gradient(180deg, rgba(217, 168, 91, 0.24) 0%, rgba(168, 120, 52, 0.24) 100%);
+      border: 1px solid rgba(217, 168, 91, 0.52);
+      color: #f4d79c;
+      transition: all 0.16s var(--ease-spring);
+    }
+    .btn-gold:hover:not(:disabled) {
+      background: rgba(217, 168, 91, 0.34);
+      border-color: rgba(244, 215, 156, 0.8);
+    }
+    .btn-gold:disabled { opacity: 0.36; cursor: not-allowed; }
+
+    .btn-ult-ready {
+      background: linear-gradient(180deg, #38baa9 0%, #208578 100%) !important;
+      border: 1px solid rgba(168, 245, 234, 0.7) !important;
+      box-shadow: 0 0 20px rgba(50, 168, 156, 0.58);
+      animation: ultPulse 1.5s infinite ease-in-out;
+    }
+    @keyframes ultPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(50, 168, 156, 0.5); }
+      50% { transform: scale(1.03); box-shadow: 0 0 26px rgba(130, 238, 224, 0.82); }
+    }
+
+    .synergy-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(50, 168, 156, 0.14);
+      border: 1px solid rgba(94, 214, 200, 0.38);
+      color: #9be8de;
+      white-space: nowrap;
+    }
+    .synergy-pill.inactive {
+      background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(255, 255, 255, 0.08);
+      color: #7c8491;
+    }
+
+    .mono-num {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .damage-float {
+      position: fixed; pointer-events: none; z-index: 25;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-weight: 800; font-size: 13px; text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+      animation: floatUp 0.78s var(--ease-spring) forwards;
+      white-space: nowrap;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.92); }
+      25% { opacity: 1; transform: translate(-50%, -14px) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -34px) scale(0.96); }
+    }
+
+    @media (max-width: 640px) {
+      .hide-mobile { display: none !important; }
+      #inspector-panel { padding: 8px 10px !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-canvas-container"></div>
+  <div class="vignette-frame"></div>
+
+  <!-- Top Telemetry Bar -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="flex flex-col gap-1.5 pointer-events-auto max-w-full">
+      <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2.5 sm:gap-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#d95238] shadow-[0_0_8px_rgba(217,82,56,0.8)]"></span>
+          <span class="font-bold tracking-wider text-[#efeae0] text-sm">苍原孤镖</span>
+          <span class="hide-mobile mono-num text-[10px] tracking-widest text-[#8f96a3] uppercase">SILK ROAD</span>
+        </div>
+        <div class="h-3.5 w-px bg-white/10"></div>
+        <div class="flex items-center gap-1.5 text-xs">
+          <span class="text-[#989fa9]">波次</span>
+          <span id="hud-wave" class="mono-num font-bold text-[#efeae0]">1/5</span>
+        </div>
+        <div class="h-3.5 w-px bg-white/10"></div>
+        <div class="flex items-center gap-1.5 text-xs">
+          <span class="text-[#989fa9]">镖车</span>
+          <div class="w-14 sm:w-20 h-2 rounded-full bg-black/60 overflow-hidden border border-white/10">
+            <div id="hud-caravan-bar" class="h-full bg-gradient-to-r from-[#2c968b] to-[#6be0cf] transition-all duration-300" style="width:100%"></div>
+          </div>
+          <span id="hud-caravan-hp" class="mono-num font-bold text-[#8be3d6] text-xs">100</span>
+        </div>
+        <div class="h-3.5 w-px bg-white/10"></div>
+        <div class="flex items-center gap-1 text-xs">
+          <span class="text-[#d9a85b] font-semibold">金</span>
+          <span id="hud-gold" class="mono-num font-bold text-[#f3d18f]">60</span>
+        </div>
+        <button id="btn-repair" class="btn-gold rounded-md px-2 py-0.5 text-[11px] font-semibold hide-mobile" title="消耗 25 金币修复镖车 +25 耐久">
+          修车 25金
+        </button>
+      </div>
+
+      <!-- Active Synergy & Wave Intel Strip -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <div id="synergy-bar" class="flex items-center gap-1 flex-wrap"></div>
+        <span id="wave-intel" class="glass-panel rounded-full px-2.5 py-0.5 text-[11px] text-[#d6c9b2] hide-mobile">
+          敌情：沙盗步兵 × 9
+        </span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <span id="phase-badge" class="glass-panel rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#e7cf9e] hide-mobile">
+        整备布阵 · 自由换装
+      </span>
+      <button id="btn-speed" class="glass-panel hover:bg-white/10 rounded-lg px-2.5 py-1.5 mono-num text-xs font-bold text-[#efeae0] transition" title="切换战斗倍速">
+        1x
+      </button>
+      <button id="btn-cam" class="glass-panel hover:bg-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#d4d8e0] transition" title="重置视角">
+        视角
+      </button>
+      <button id="btn-mute" class="glass-panel hover:bg-white/10 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#d4d8e0] transition" title="音效开关">
+        音:开
+      </button>
+      <button id="btn-help" class="glass-panel hover:bg-white/10 rounded-lg px-2.5 py-1.5 mono-num text-xs font-bold text-[#d9a85b] transition" title="玩法说明">
+        ?
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-all duration-300">
+    <div id="toast-text" class="glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium text-[#efeae0] border-[#d9a85b]/40 whitespace-nowrap"></div>
+  </div>
+
+  <!-- Bottom Tactical Dock (Compact, High-SNR) -->
+  <section class="fixed bottom-2.5 left-2.5 right-2.5 z-20 flex flex-col gap-1.5 pointer-events-none max-w-5xl mx-auto">
+    <div id="inspector-panel" class="glass-panel rounded-2xl p-2.5 sm:px-3.5 sm:py-2.5 pointer-events-auto">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+        <!-- Selected Hero Summary & Gold Upgrade -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="insp-avatar" class="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border border-[#d9a85b]/35 bg-[#1b202c]">🪓</div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="insp-name" class="font-bold text-sm text-[#efeae0]">01. 部落酋长</span>
+              <span id="insp-stars" class="mono-num text-xs text-[#d9a85b]">★</span>
+              <span id="insp-highground" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-[#d9a85b]/20 text-[#f3d18f] border border-[#d9a85b]/40">高地 +30%射程</span>
+              <button id="btn-upgrade-hero" class="btn-gold rounded-md px-2 py-0.5 text-[10px] font-bold">
+                升星 35金
+              </button>
+              <button id="btn-shaman-stance" class="hidden text-[10px] px-2 py-0.5 rounded-md bg-[#32a89c]/25 hover:bg-[#32a89c]/40 text-[#9be8de] border border-[#32a89c]/45 transition">
+                形态：白须长老
+              </button>
+            </div>
+            <div id="insp-passive" class="text-[11px] text-[#9aa1ad] truncate mt-0.5">圆盾减伤 20%，血量越低攻速越快</div>
+            <div class="flex items-center gap-3 mt-0.5 text-[11px] text-[#dcd7cc] mono-num">
+              <span>HP <b id="stat-hp" class="text-[#efeae0]">210</b></span>
+              <span>ATK <b id="stat-atk" class="text-[#f3d18f]">34</b></span>
+              <span>RNG <b id="stat-rng" class="text-[#8be3d6]">1.9</b></span>
+              <span>SPD <b id="stat-spd" class="text-[#efeae0]">0.9/s</b></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modular Gear Switcher -->
+        <div class="flex flex-col gap-1.5 flex-1 md:items-end min-w-0">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full md:justify-end">
+            <span class="mono-num text-[10px] tracking-widest text-[#d9a85b] font-semibold shrink-0">兵器</span>
+            <div id="weapon-bar" class="flex items-center gap-1 shrink-0"></div>
+          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full md:justify-end">
+            <span class="mono-num text-[10px] tracking-widest text-[#56c4b8] font-semibold shrink-0">饰品</span>
+            <div id="acc-bar" class="flex items-center gap-1 shrink-0"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Roster & Battle CTA Strip -->
+    <div class="glass-panel rounded-2xl p-1.5 sm:p-2 flex items-center justify-between gap-2 pointer-events-auto">
+      <div id="roster-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 py-0.5"></div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-ult" class="hidden rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold text-[#efeae0] transition flex items-center gap-1.5 bg-[#1b212e] border border-white/15" disabled>
+          <span class="mono-num" id="btn-ult-label">合击 0%</span>
+        </button>
+        <button id="btn-start-wave" class="btn-primary rounded-xl px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold tracking-wider text-[#fffaf2] flex items-center gap-1.5">
+          <span>开始迎敌</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Post-Wave Caravan Supply Modal -->
+  <div id="reward-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-2xl max-w-2xl w-full p-5 sm:p-6 border-[#d9a85b]/35">
+      <div class="text-center mb-4">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-[#d9a85b]/15 text-[#f3d18f] mono-num text-[11px] tracking-wider mb-1.5 border border-[#d9a85b]/30">SILK ROAD POST · 驿站补给三选一</div>
+        <h2 id="reward-title" class="text-xl sm:text-2xl font-extrabold text-[#efeae0]">第 1 波击退成功</h2>
+        <p class="text-xs sm:text-sm text-[#9aa1ad] mt-1">选择一项战利品强化镖队，随后可花金币升星或自由换装布阵</p>
+      </div>
+      <div id="reward-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Modal -->
+  <div id="end-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-6 text-center border-[#d9a85b]/40">
+      <div id="end-badge" class="inline-block px-3 py-0.5 rounded-full bg-[#d95238]/20 text-[#f3a08e] mono-num text-xs mb-2 border border-[#d95238]/40">EXPEDITION COMPLETE</div>
+      <h2 id="end-title" class="text-2xl font-extrabold text-[#efeae0]">护镖大捷</h2>
+      <p id="end-desc" class="text-sm text-[#a6adb8] mt-1.5">你的六部镖队成功穿越苍原古道。</p>
+      <div class="grid grid-cols-3 gap-2 my-4 text-xs">
+        <div class="bg-black/35 rounded-xl p-2.5 border border-white/10">
+          <div class="text-[#8f96a3]">击退波次</div>
+          <div id="end-waves" class="mono-num text-base font-bold text-[#f3d18f] mt-0.5">5 / 5</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2.5 border border-white/10">
+          <div class="text-[#8f96a3]">歼灭敌军</div>
+          <div id="end-kills" class="mono-num text-base font-bold text-[#8be3d6] mt-0.5">0</div>
+        </div>
+        <div class="bg-black/35 rounded-xl p-2.5 border border-white/10">
+          <div class="text-[#8f96a3]">镖车剩余</div>
+          <div id="end-hp" class="mono-num text-base font-bold text-[#efeae0] mt-0.5">100</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="btn-primary w-full rounded-xl py-3 text-sm font-bold tracking-wider text-white">
+        重新启程
+      </button>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-5 border-[#d9a85b]/35">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
+        <h3 class="text-base font-bold text-[#efeae0]">《苍原孤镖》战术指南</h3>
+        <button id="btn-close-help" class="text-[#989fa9] hover:text-white text-lg px-2">✕</button>
+      </div>
+      <ul class="space-y-2 text-xs sm:text-sm text-[#d4d0c7] leading-relaxed">
+        <li><b>1. 自由换装 &amp; 流派羁绊：</b>随时切换角色手中的兵器与饰品，3D 造型与战斗机制同步改变；凑齐「重装铁壁」「飞羽箭阵」「玄门法阵」或「六部合璧」立即激活全队光环。</li>
+        <li><b>2. 射程预览与高地布阵：</b>选中角色时沙盘会显示实时攻击射程环；站上两侧<b>沙岩高地</b>立即获得 +30% 射程与 +15% 攻击。战斗中也能随时点地调兵！</li>
+        <li><b>3. 金币锻造与修车：</b>击杀敌军获得的金币可直接用于给选中英雄<b>升星锻造</b>，或在顶栏<b>修复镖车</b>。</li>
+        <li><b>4. 双人合击与萨满双形态：</b>怒气满按 <kbd class="px-1.5 py-0.5 rounded bg-black/50 border border-white/15 mono-num">Space</kbd> 释放太极雷符箭雨；萨满可切换回血长老或霜冻战巫。</li>
+      </ul>
+      <button id="btn-ok-help" class="btn-primary w-full mt-4 rounded-xl py-2.5 text-sm font-bold text-white">
+        进入沙盘布阵
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SYNTHESIZED WEB AUDIO ENGINE
+    // =========================================================================
+    const SFX = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      play(type) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        if (type === 'equip') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.09);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.start(now); osc.stop(now + 0.14);
+        } else if (type === 'upgrade') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554, now + 0.07);
+          osc.frequency.setValueAtTime(659, now + 0.14);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now); osc.stop(now + 0.29);
+        } else if (type === 'move') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(360, now + 0.07);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'hit') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.09);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now); osc.stop(now + 0.11);
+        } else if (type === 'bow') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(190, now + 0.1);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.start(now); osc.stop(now + 0.12);
+        } else if (type === 'magic') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(580, now);
+          osc.frequency.exponentialRampToValueAtTime(920, now + 0.14);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now); osc.stop(now + 0.17);
+        } else if (type === 'ult') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.35);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+          osc.start(now); osc.stop(now + 0.5);
+        } else if (type === 'horn') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.setValueAtTime(277, now + 0.12);
+          osc.frequency.setValueAtTime(330, now + 0.24);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+          osc.start(now); osc.stop(now + 0.54);
+        }
+      }
+    };
+
+    // =========================================================================
+    // 2. GAME DATA, SYNERGIES & WAVE COMPOSITIONS
+    // =========================================================================
+    const WEAPONS = {
+      axe:      { id: 'axe',      name: '部落战斧', icon: '🪓', atk: 28, range: 1.9, rate: 0.92, aoe: 1.65, type: 'melee',  tag: 'melee',  desc: '大范围劈砍，附带破甲' },
+      bow:      { id: 'bow',      name: '红羽长弓', icon: '🏹', atk: 22, range: 6.2, rate: 1.18, aoe: 0,    type: 'ranged', tag: 'ranged', projColor: 0xd95238, desc: '远程穿透箭矢' },
+      scimitar: { id: 'scimitar', name: '大漠双弯刀', icon: '⚔️', atk: 18, range: 1.75, rate: 1.78, aoe: 0,  type: 'melee',  tag: 'melee',  bleed: true, desc: '极速连斩，附加流血' },
+      guandao:  { id: 'guandao',  name: '镇边关刀', icon: '🔱', atk: 32, range: 2.35, rate: 0.86, aoe: 2.05, type: 'melee',  tag: 'melee',  knockback: 0.65, desc: '扇形重劈并击退敌军' },
+      talisman: { id: 'talisman', name: '拂尘符箓', icon: '📜', atk: 24, range: 5.2, rate: 1.06, aoe: 1.55, type: 'magic',  tag: 'arcane', projColor: 0xe8c468, slow: true, desc: '追踪雷符，爆炸并减速' },
+      totem:    { id: 'totem',    name: '兽首图腾杖', icon: '🪄', atk: 19, range: 4.5, rate: 0.96, aoe: 2.45, type: 'totem',  tag: 'arcane', projColor: 0x38c9b8, desc: '释放图腾脉冲（回血/霜冻）' }
+    };
+
+    const ACCESSORIES = {
+      feather:  { id: 'feather',  name: '羽毛项链', icon: '🪶', desc: '暴击率 +25%，击杀多掉金币', crit: 0.25, goldBonus: 4 },
+      bronze:   { id: 'bronze',   name: '青铜护心镜', icon: '🛡️', desc: '攻击附带击退与 +12% 伤害', knockback: 0.45, atkMult: 1.12 },
+      gembelt:  { id: 'gembelt',  name: '西域宝石带', icon: '💎', desc: '攻速与移速 +30%', rateMult: 1.3, spdMult: 1.3 },
+      pauldron: { id: 'pauldron', name: '狮头护肩', icon: '🦁', desc: '生命 +35%，受击反震敌军', hpMult: 1.35, thorns: 10 },
+      gourd:    { id: 'gourd',    name: '太极葫芦', icon: '🍶', desc: '每秒自愈 4% 生命，怒气 +30%', regen: 0.04, ultMult: 1.3 },
+      ribbon:   { id: 'ribbon',   name: '萨满彩带', icon: '🎀', desc: '技能与溅射范围 +35%', aoeMult: 1.35 }
+    };
+
+    const HERO_TEMPLATES = [
+      {
+        id: 'chieftain', num: '01', name: '部落酋长', icon: '🪓',
+        baseHp: 215, baseAtk: 6, moveSpeed: 2.3,
+        weaponId: 'axe', accId: 'feather',
+        passive: '圆盾减伤 20%，血量越低攻速越快',
+        gridX: 2, gridZ: 2,
+        palette: { primary: 0x246b65, secondary: 0xe6d9be, accent: 0xc9443e, skin: 0xd98a64 }
+      },
+      {
+        id: 'archer', num: '02', name: '中原射手', icon: '🏹',
+        baseHp: 148, baseAtk: 8, moveSpeed: 2.5,
+        weaponId: 'bow', accId: 'bronze',
+        passive: '高地站位射程 +30%，远程精准压制',
+        gridX: 2, gridZ: 0,
+        palette: { primary: 0x2c6e60, secondary: 0xd9a248, accent: 0xb84133, skin: 0xd9926c }
+      },
+      {
+        id: 'assassin', num: '03', name: '大漠刺客', icon: '🗡️',
+        baseHp: 140, baseAtk: 9, moveSpeed: 3.5,
+        weaponId: 'scimitar', accId: 'gembelt',
+        passive: '极速突袭，对满血目标必定暴击',
+        gridX: 3, gridZ: 1,
+        palette: { primary: 0x4f3357, secondary: 0x8a487e, accent: 0xd9a85b, skin: 0xcf8b67 }
+      },
+      {
+        id: 'vanguard', num: '04', name: '重甲先锋', icon: '🦁',
+        baseHp: 268, baseAtk: 5, moveSpeed: 2.0,
+        weaponId: 'guandao', accId: 'pauldron',
+        passive: '狮盔霸体，吸引周围火力并减伤 25%',
+        gridX: 3, gridZ: 2,
+        palette: { primary: 0x277a6d, secondary: 0xd6a145, accent: 0xa63c3a, skin: 0xcc8764 }
+      },
+      {
+        id: 'alchemist', num: '05', name: '道家炼丹师', icon: '☯️',
+        baseHp: 145, baseAtk: 7, moveSpeed: 2.4,
+        weaponId: 'talisman', accId: 'gourd',
+        passive: '太极阵减速近身敌军，提升全队合击充能',
+        gridX: 1, gridZ: 3,
+        palette: { primary: 0x313654, secondary: 0xdcb358, accent: 0xede8dc, skin: 0xde9e7e }
+      },
+      {
+        id: 'shaman', num: '06', name: '游牧萨满', icon: '🦬',
+        baseHp: 170, baseAtk: 6, moveSpeed: 2.3,
+        weaponId: 'totem', accId: 'ribbon',
+        passive: '双形态：白须长老回血 / 黑须战巫霜冻',
+        gridX: 2, gridZ: 4,
+        stance: 'elder',
+        palette: { primary: 0x704d37, secondary: 0xded0b6, accent: 0x2d7d8c, skin: 0xc98463 }
+      }
+    ];
+
+    const WAVE_INTEL_DESC = [
+      '敌情：沙盗步兵 × 8 · 试探突袭',
+      '敌情：步兵 + 轻骑快刀 × 11 · 注意侧翼',
+      '敌情：重盾悍匪 + 荒漠弓手 × 14 · 推荐高地对射',
+      '敌情：混编精锐联军 × 17 · 善用合击清场',
+      '敌情：最终波 · 大漠汗王亲征（范围重劈）'
+    ];
+
+    const GRID_COLS = 7;
+    const GRID_ROWS = 5;
+    const TILE_SIZE = 2.05;
+    const HIGH_GROUND_TILES = new Set(['2,0', '2,4']);
+    const CARAVAN_TILES = new Set(['0,1', '0,2', '0,3']);
+
+    function gridToWorld(gx, gz) {
+      const x = (gx - (GRID_COLS - 1) / 2) * TILE_SIZE;
+      const z = (gz - (GRID_ROWS - 1) / 2) * TILE_SIZE;
+      const y = HIGH_GROUND_TILES.has(`${gx},${gz}`) ? 0.58 : 0.0;
+      return new THREE.Vector3(x, y, z);
+    }
+
+    // =========================================================================
+    // 3. THREE.JS SCENE & DUNHUANG DUSK DIORAMA BUILDER
+    // =========================================================================
+    let scene, camera, renderer, raycaster, pointer;
+    let cameraYaw = -0.56, cameraPitch = 0.64, cameraDist = 17.6;
+    let isOrbiting = false, lastPointerX = 0, lastPointerY = 0, pointerMoved = false;
+    let screenShake = 0;
+
+    const tileMeshes = [];
+    let selectRingMesh, rangeRingMesh, hoverTileMesh, caravanGroup, caravanHpMat, caravanBanner;
+    let campfireLight, dustMotes, oasisRipple;
+    const spawnBeacons = [];
+    const particles = [];
+    const projectiles = [];
+    const enemyProjectiles = [];
+    const slashArcs = [];
+
+    const state = {
+      phase: 'prep',
+      wave: 1,
+      maxWaves: 5,
+      gold: 60,
+      caravanHp: 100,
+      caravanMaxHp: 100,
+      ultCharge: 35,
+      speedMult: 1,
+      totalKills: 0,
+      selectedHeroId: 'chieftain',
+      unlockedWeapons: ['axe', 'bow', 'scimitar', 'guandao', 'talisman', 'totem'],
+      unlockedAccs: ['feather', 'bronze', 'gembelt', 'pauldron', 'gourd', 'ribbon'],
+      heroes: [],
+      enemies: [],
+      spawnQueue: [],
+      spawnTimer: 0
+    };
+
+    function mat(color, roughness = 0.82, metalness = 0.06, emissive = 0x000000, emissiveIntensity = 0) {
+      return new THREE.MeshStandardMaterial({
+        color, flatShading: true, roughness, metalness, emissive, emissiveIntensity
+      });
+    }
+
+    function initThree() {
+      const container = document.getElementById('game-canvas-container');
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x2d2c36, 0.0145);
+
+      camera = new THREE.PerspectiveCamera(41, container.clientWidth / container.clientHeight, 0.1, 130);
+      updateCameraTransform();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // Motivated Golden-Hour Dusk Lighting (Warm Key + Cool Twilight Fill + Rim)
+      const hemi = new THREE.HemisphereLight(0xf6dfb8, 0x3b3345, 0.56);
+      scene.add(hemi);
+
+      const sun = new THREE.DirectionalLight(0xffe1b0, 1.05);
+      sun.position.set(12, 17, 10);
+      sun.castShadow = true;
+      sun.shadow.mapSize.width = 1024;
+      sun.shadow.mapSize.height = 1024;
+      sun.shadow.camera.near = 2;
+      sun.shadow.camera.far = 48;
+      const d = 13.5;
+      sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
+      sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
+      sun.shadow.bias = -0.0005;
+      scene.add(sun);
+
+      const rim = new THREE.DirectionalLight(0x4cb8c4, 0.38);
+      rim.position.set(-11, 7, -9);
+      scene.add(rim);
+
+      raycaster = new THREE.Raycaster();
+      pointer = new THREE.Vector2();
+
+      buildDioramaIsland();
+      buildCaravanWagon();
+      buildTacticalOverlays();
+      buildDustMotes();
+      setupInputHandlers(renderer.domElement);
+
+      window.addEventListener('resize', () => {
+        if (!renderer || !camera) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+    }
+
+    function updateCameraTransform() {
+      const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 0.42 : 0;
+      const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 0.42 : 0;
+      const x = Math.sin(cameraYaw) * Math.cos(cameraPitch) * cameraDist + shakeX;
+      const y = Math.sin(cameraPitch) * cameraDist + shakeY;
+      const z = Math.cos(cameraYaw) * Math.cos(cameraPitch) * cameraDist;
+      camera.position.set(x, y, z);
+      camera.lookAt(0, 0.28, 0);
+    }
+
+    function buildDioramaIsland() {
+      const island = new THREE.Group();
+
+      const baseW = GRID_COLS * TILE_SIZE + 2.5;
+      const baseD = GRID_ROWS * TILE_SIZE + 2.5;
+
+      // Sculpted layered sandstone canyon plinth
+      const topSlab = new THREE.Mesh(new THREE.BoxGeometry(baseW, 0.88, baseD), mat(0xc79e6c, 0.88));
+      topSlab.position.y = -0.45;
+      topSlab.receiveShadow = true;
+      island.add(topSlab);
+
+      const midStrata = new THREE.Mesh(new THREE.BoxGeometry(baseW - 0.55, 0.65, baseD - 0.55), mat(0x9c6742, 0.92));
+      midStrata.position.y = -1.16;
+      island.add(midStrata);
+
+      const rockUnder = new THREE.Mesh(new THREE.CylinderGeometry(baseW * 0.46, baseW * 0.22, 2.3, 8), mat(0x6e4733, 0.95));
+      rockUnder.position.y = -2.45;
+      rockUnder.rotation.y = 0.38;
+      island.add(rockUnder);
+
+      // Tactical Grid Tiles (Muted Sandstone + Terracotta High Ground)
+      for (let gx = 0; gx < GRID_COLS; gx++) {
+        for (let gz = 0; gz < GRID_ROWS; gz++) {
+          const key = `${gx},${gz}`;
+          const isHigh = HIGH_GROUND_TILES.has(key);
+          const isCaravan = CARAVAN_TILES.has(key);
+          const pos = gridToWorld(gx, gz);
+
+          const h = isHigh ? 0.62 : 0.12;
+          const color = isCaravan ? 0x997045 : isHigh ? 0xa35a3c : ((gx + gz) % 2 === 0 ? 0xc29864 : 0xb58b58);
+          const tileGeo = new THREE.BoxGeometry(TILE_SIZE - 0.09, h, TILE_SIZE - 0.09);
+          const tileMesh = new THREE.Mesh(tileGeo, mat(color, 0.86));
+          tileMesh.position.set(pos.x, isHigh ? 0.28 : -0.02, pos.z);
+          tileMesh.receiveShadow = true;
+          tileMesh.castShadow = isHigh;
+          tileMesh.userData = { gx, gz, isHigh, isCaravan, baseColor: color };
+          island.add(tileMesh);
+          tileMeshes.push(tileMesh);
+
+          if (isHigh) {
+            const rimGeo = new THREE.BoxGeometry(TILE_SIZE - 0.24, 0.04, TILE_SIZE - 0.24);
+            const rimMesh = new THREE.Mesh(rimGeo, mat(0xd9a85b, 0.45, 0.28));
+            rimMesh.position.set(pos.x, 0.59, pos.z);
+            island.add(rimMesh);
+          }
+        }
+      }
+
+      // Mineral Turquoise Oasis Pool + Shimmer Ring
+      const poolRim = new THREE.Mesh(new THREE.CylinderGeometry(1.58, 1.68, 0.1, 8), mat(0xa88255, 0.9));
+      poolRim.position.set(-2.6, 0.01, -5.95);
+      island.add(poolRim);
+
+      const pool = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.42, 0.13, 8), mat(0x28998e, 0.2, 0.18, 0x165e57, 0.25));
+      pool.position.set(-2.6, 0.04, -5.95);
+      island.add(pool);
+
+      oasisRipple = new THREE.Mesh(
+        new THREE.RingGeometry(0.45, 0.62, 8),
+        new THREE.MeshBasicMaterial({ color: 0x9be8de, side: THREE.DoubleSide, transparent: true, opacity: 0.42 })
+      );
+      oasisRipple.rotation.x = -Math.PI / 2;
+      oasisRipple.position.set(-2.6, 0.12, -5.95);
+      island.add(oasisRipple);
+
+      // Silk Road Ruined Sandstone Gate & Watchtower on Enemy Flank (Architectural Framing!)
+      const gateGroup = new THREE.Group();
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 2.35, 0.62), mat(0xa6744c, 0.9));
+      pL.position.set(0, 1.15, -1.65); pL.castShadow = true;
+      const pR = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.85, 0.62), mat(0x9c6c46, 0.9));
+      pR.position.set(0, 0.90, 1.65); pR.castShadow = true;
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.34, 3.8), mat(0x8f603e, 0.9));
+      lintel.position.set(0, 2.22, -0.1); lintel.rotation.x = 0.09; lintel.castShadow = true;
+      gateGroup.add(pL, pR, lintel);
+      gateGroup.position.set(7.75, 0, -3.5);
+      island.add(gateGroup);
+
+      // Campfire with Warm Flickering PointLight beside Caravan
+      const fireGroup = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), mat(0x5c534c, 0.95));
+        st.position.set(Math.cos(i * 1.05) * 0.36, 0.08, Math.sin(i * 1.05) * 0.36);
+        fireGroup.add(st);
+      }
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.56, 5), mat(0xe86c32, 0.3, 0, 0xe85a24, 0.85));
+      flame.position.y = 0.3;
+      fireGroup.add(flame);
+      campfireLight = new THREE.PointLight(0xff9248, 1.1, 7.5);
+      campfireLight.position.set(0, 0.9, 0);
+      fireGroup.add(campfireLight);
+      fireGroup.position.set(-5.8, 0, 4.75);
+      island.add(fireGroup);
+
+      // Refined Muted Desert Palms
+      const palmCoords = [[-3.8, -5.8], [-1.3, -6.0], [4.5, -5.8], [-4.8, 5.5], [5.4, 5.5]];
+      palmCoords.forEach(([px, pz], idx) => {
+        const palm = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.19, 1.75 + (idx % 2) * 0.32, 5), mat(0x754b2d, 0.9));
+        trunk.position.y = 0.86;
+        trunk.rotation.z = (idx % 2 === 0 ? 0.14 : -0.14);
+        trunk.castShadow = true;
+        palm.add(trunk);
+        for (let f = 0; f < 5; f++) {
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.30, 1.08, 4), mat(0x3a6e4c, 0.85));
+          leaf.position.set(Math.cos(f * 1.25) * 0.42, 1.74, Math.sin(f * 1.25) * 0.42);
+          leaf.rotation.z = -Math.cos(f * 1.25) * 0.92;
+          leaf.rotation.x = Math.sin(f * 1.25) * 0.92;
+          leaf.castShadow = true;
+          palm.add(leaf);
+        }
+        palm.position.set(px, 0, pz);
+        island.add(palm);
+      });
+
+      // Sculpted Desert Boulders
+      [[6.7, 4.7, 0.68], [-6.9, -4.6, 0.72], [6.5, 0.2, 0.42]].forEach(([rx, rz, rs]) => {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), mat(0x9c6540, 0.92));
+        rock.position.set(rx, rs * 0.36, rz);
+        rock.rotation.set(0.4, 0.8, 0.2);
+        rock.castShadow = true;
+        island.add(rock);
+      });
+
+      // Enemy Spawn Beacons (Cinnabar Crystals)
+      [0, 2, 4].forEach(row => {
+        const p = gridToWorld(GRID_COLS - 1, row);
+        const beacon = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 4), mat(0xd95238, 0.35, 0.2, 0xa82e1a, 0.45));
+        beacon.position.set(p.x + 1.15, 0.72, p.z);
+        beacon.rotation.x = Math.PI;
+        island.add(beacon);
+        spawnBeacons.push(beacon);
+      });
+
+      scene.add(island);
+    }
+
+    function buildCaravanWagon() {
+      caravanGroup = new THREE.Group();
+      const pos = gridToWorld(0, 2);
+      caravanGroup.position.set(pos.x, 0.05, pos.z);
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 2.3), mat(0x6b3e22, 0.86));
+      body.position.y = 0.68;
+      body.castShadow = true;
+      caravanGroup.add(body);
+
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.1, 2.36), mat(0xc79546, 0.45, 0.4));
+      trim.position.y = 1.06;
+      caravanGroup.add(trim);
+
+      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.85, 2.2, 6, 1, false, 0, Math.PI), mat(0x216e68, 0.82));
+      canopy.rotation.z = Math.PI / 2;
+      canopy.rotation.y = Math.PI / 2;
+      canopy.position.y = 1.08;
+      canopy.castShadow = true;
+      caravanGroup.add(canopy);
+
+      const bannerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5), mat(0x4f2e18));
+      bannerPole.position.set(0.55, 1.42, -0.92);
+      caravanGroup.add(bannerPole);
+
+      caravanBanner = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.68, 0.56), mat(0xd95238, 0.7));
+      caravanBanner.position.set(0.55, 2.36, -0.62);
+      caravanGroup.add(caravanBanner);
+
+      [[-0.8, -0.7], [0.8, -0.7], [-0.8, 0.7], [0.8, 0.7]].forEach(([wx, wz]) => {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 8), mat(0x422614, 0.88));
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wx, 0.36, wz);
+        wheel.castShadow = true;
+        caravanGroup.add(wheel);
+      });
+
+      caravanHpMat = mat(0x38c9b8, 0.25, 0.2, 0x1d7a70, 0.5);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), caravanHpMat);
+      gem.position.set(0, 2.4, 0);
+      caravanGroup.add(gem);
+      caravanGroup.userData.gem = gem;
+
+      scene.add(caravanGroup);
+    }
+
+    function buildTacticalOverlays() {
+      // Hexagonal Selection Ring
+      selectRingMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.68, 0.86, 6),
+        new THREE.MeshBasicMaterial({ color: 0xf3d18f, side: THREE.DoubleSide })
+      );
+      selectRingMesh.rotation.x = -Math.PI / 2;
+      selectRingMesh.position.y = 0.09;
+      scene.add(selectRingMesh);
+
+      // Live Diegetic Attack Range Indicator Ring
+      rangeRingMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.95, 1.0, 36),
+        new THREE.MeshBasicMaterial({ color: 0x56c4b8, side: THREE.DoubleSide, transparent: true, opacity: 0.38 })
+      );
+      rangeRingMesh.rotation.x = -Math.PI / 2;
+      rangeRingMesh.position.y = 0.07;
+      scene.add(rangeRingMesh);
+
+      // Subtle Tile Hover Outline
+      hoverTileMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.76, 0.90, 4),
+        new THREE.MeshBasicMaterial({ color: 0xefeae0, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+      );
+      hoverTileMesh.rotation.x = -Math.PI / 2;
+      hoverTileMesh.rotation.z = Math.PI / 4;
+      hoverTileMesh.visible = false;
+      scene.add(hoverTileMesh);
+    }
+
+    function buildDustMotes() {
+      const count = 48;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 18;
+        positions[i * 3 + 1] = 0.6 + Math.random() * 4.5;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 14;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const m = new THREE.PointsMaterial({ color: 0xf2d7a7, size: 0.14, transparent: true, opacity: 0.45 });
+      dustMotes = new THREE.Points(geo, m);
+      scene.add(dustMotes);
+    }
+
+    // =========================================================================
+    // 4. PROCEDURAL LOW-POLY CHARACTERS & METALLIC GEAR BUILDERS
+    // =========================================================================
+    function buildWeaponMesh(weaponId) {
+      const g = new THREE.Group();
+      if (weaponId === 'axe') {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 1.65, 5), mat(0x6b3e22, 0.85));
+        shaft.position.y = 0.45;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.56, 0.42), mat(0x7c8591, 0.32, 0.65));
+        blade.position.set(0, 1.05, 0.22);
+        const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 0.24), mat(0x959ea8, 0.3, 0.65));
+        blade2.position.set(0, 1.05, -0.14);
+        g.add(shaft, blade, blade2);
+      } else if (weaponId === 'bow') {
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 5, 8, Math.PI), mat(0x753820, 0.78));
+        arc.rotation.z = -Math.PI / 2;
+        arc.position.set(0, 0.35, 0.15);
+        const arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.95, 4), mat(0xd9b37c));
+        arrow.rotation.x = Math.PI / 2;
+        arrow.position.set(0, 0.35, 0.3);
+        const fletch = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), mat(0xd95238));
+        fletch.rotation.x = -Math.PI / 2;
+        fletch.position.set(0, 0.35, -0.15);
+        g.add(arc, arrow, fletch);
+      } else if (weaponId === 'scimitar') {
+        const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.26, 5), mat(0xd9a85b, 0.35, 0.6));
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 0.18), mat(0xdbe2e8, 0.25, 0.7));
+        blade.position.set(0, 0.5, 0.08);
+        blade.rotation.x = 0.22;
+        g.add(hilt, blade);
+      } else if (weaponId === 'guandao') {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 1.9, 5), mat(0x5e341c));
+        pole.position.y = 0.55;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.26), mat(0xd0d8df, 0.26, 0.72));
+        blade.position.set(0, 1.48, 0.1);
+        const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 5), mat(0xc93b34));
+        tassel.position.set(0, 1.1, -0.05);
+        g.add(pole, blade, tassel);
+      } else if (weaponId === 'talisman') {
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.48, 5), mat(0x703820));
+        handle.position.y = 0.15;
+        const whisk = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.62, 6), mat(0xefeae0));
+        whisk.position.set(0, 0.62, 0.06);
+        whisk.rotation.x = 0.25;
+        const card = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.03), mat(0xe8c468, 0.3, 0.2, 0xb88928, 0.35));
+        card.position.set(0.22, 0.78, 0.25);
+        card.rotation.y = 0.3;
+        g.add(handle, whisk, card);
+      } else if (weaponId === 'totem') {
+        const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.75, 5), mat(0x633d23));
+        staff.position.y = 0.5;
+        const charm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), mat(0x38c9b8, 0.25, 0.2, 0x1e8a7e, 0.5));
+        charm.position.set(0, 1.38, 0.08);
+        const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.08), mat(0xd1444a));
+        rib1.position.set(-0.12, 1.05, 0.06);
+        const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.08), mat(0x3a84b8));
+        rib2.position.set(0.12, 1.05, 0.06);
+        g.add(staff, charm, rib1, rib2);
+      }
+      g.traverse(c => { if (c.isMesh) c.castShadow = true; });
+      return g;
+    }
+
+    function buildAccessoryMesh(accId) {
+      const g = new THREE.Group();
+      if (accId === 'feather') {
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.055, 5, 7), mat(0x2da392));
+        collar.rotation.x = Math.PI / 2;
+        collar.position.y = 1.08;
+        const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.34, 4), mat(0xefeae0));
+        f1.position.set(0, 0.92, 0.38);
+        f1.rotation.x = Math.PI;
+        g.add(collar, f1);
+      } else if (accId === 'bronze') {
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.09, 7), mat(0xd9a85b, 0.35, 0.6));
+        plate.rotation.x = Math.PI / 2;
+        plate.position.set(0, 0.78, 0.46);
+        g.add(plate);
+      } else if (accId === 'gembelt') {
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.46, 0.14, 7), mat(0x8a386d));
+        belt.position.y = 0.52;
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mat(0x38d6c4, 0.2, 0.3, 0x1d8a7e, 0.4));
+        gem.position.set(0, 0.52, 0.46);
+        g.add(belt, gem);
+      } else if (accId === 'pauldron') {
+        [-0.48, 0.48].forEach(sx => {
+          const pad = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), mat(0xd9a85b, 0.34, 0.6));
+          pad.position.set(sx, 1.02, 0);
+          g.add(pad);
+        });
+      } else if (accId === 'gourd') {
+        const bot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), mat(0xc46930));
+        bot.position.set(-0.42, 0.6, -0.22);
+        const top = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), mat(0xc46930));
+        top.position.set(-0.42, 0.82, -0.22);
+        g.add(bot, top);
+      } else if (accId === 'ribbon') {
+        [-0.25, 0.25].forEach((rx, i) => {
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.65, 0.05), mat(i === 0 ? 0xc9443e : 0x3884b8));
+          strip.position.set(rx, 0.85, -0.44);
+          strip.rotation.x = 0.25;
+          g.add(strip);
+        });
+      }
+      return g;
+    }
+
+    function createHeroMesh(hero) {
+      const root = new THREE.Group();
+      const bodyGroup = new THREE.Group();
+      root.add(bodyGroup);
+
+      // Ground contact shadow disc
+      const shadowDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.56, 12),
+        new THREE.MeshBasicMaterial({ color: 0x090b10, transparent: true, opacity: 0.34 })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = 0.04;
+      root.add(shadowDisc);
+
+      const p = hero.palette;
+      const isSlim = hero.id === 'assassin';
+      const isChunky = hero.id === 'chieftain' || hero.id === 'vanguard' || hero.id === 'shaman';
+
+      const legR = isSlim ? 0.11 : 0.16;
+      [-0.2, 0.2].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(legR, legR * 0.9, 0.42, 5), mat(0x522e20));
+        leg.position.set(lx, 0.21, 0);
+        leg.castShadow = true;
+        bodyGroup.add(leg);
+      });
+
+      const torsoTop = isSlim ? 0.28 : isChunky ? 0.46 : 0.38;
+      const torsoBot = isSlim ? 0.26 : isChunky ? 0.54 : 0.44;
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(torsoTop, torsoBot, 0.78, 7), mat(p.primary));
+      torso.position.y = 0.76;
+      torso.castShadow = true;
+      bodyGroup.add(torso);
+
+      const shawl = new THREE.Mesh(new THREE.CylinderGeometry(torsoTop * 1.08, torsoTop * 1.15, 0.34, 7), mat(p.secondary));
+      shawl.position.y = 1.02;
+      shawl.castShadow = true;
+      bodyGroup.add(shawl);
+
+      const armOffset = torsoTop + 0.14;
+      [-armOffset, armOffset].forEach(ax => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.5, 5), mat(p.skin));
+        arm.position.set(ax, 0.86, 0.04);
+        arm.rotation.z = ax < 0 ? 0.25 : -0.25;
+        arm.castShadow = true;
+        bodyGroup.add(arm);
+      });
+
+      const head = new THREE.Mesh(new THREE.DodecahedronGeometry(isSlim ? 0.24 : 0.28, 0), mat(p.skin));
+      head.position.y = 1.38;
+      head.castShadow = true;
+      bodyGroup.add(head);
+
+      if (hero.id === 'chieftain') {
+        const bellyShield = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.1, 7), mat(0xd4ad76, 0.5, 0.3));
+        bellyShield.rotation.x = Math.PI / 2;
+        bellyShield.position.set(0, 0.68, 0.5);
+        bodyGroup.add(bellyShield);
+        const headband = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.12, 7), mat(p.primary));
+        headband.position.y = 1.5;
+        bodyGroup.add(headband);
+        [-0.16, 0, 0.16].forEach((fx, i) => {
+          const feather = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.42, 4), mat(i === 1 ? p.accent : 0xefeae0));
+          feather.position.set(fx, 1.72, -0.05);
+          feather.rotation.z = -fx * 1.4;
+          bodyGroup.add(feather);
+        });
+      } else if (hero.id === 'archer') {
+        [-0.1, 0.1].forEach(fx => {
+          const f = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 4), mat(0xefeae0));
+          f.position.set(fx, 1.7, -0.05);
+          f.rotation.z = -fx * 1.5;
+          bodyGroup.add(f);
+        });
+        const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.6, 5), mat(0x7d4b2d));
+        quiver.position.set(-0.22, 0.95, -0.38);
+        quiver.rotation.z = 0.25;
+        bodyGroup.add(quiver);
+      } else if (hero.id === 'assassin') {
+        const hood = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.46, 6), mat(p.primary));
+        hood.position.set(0, 1.56, -0.04);
+        bodyGroup.add(hood);
+        const veil = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.12), mat(p.secondary));
+        veil.position.set(0, 1.32, 0.2);
+        bodyGroup.add(veil);
+      } else if (hero.id === 'vanguard') {
+        const helm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), mat(p.primary, 0.35, 0.5));
+        helm.position.y = 1.45;
+        const crest = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.36), mat(p.secondary, 0.3, 0.6));
+        crest.position.set(0, 1.66, -0.04);
+        bodyGroup.add(helm, crest);
+      } else if (hero.id === 'alchemist') {
+        const bun = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), mat(0xebe6dc));
+        bun.position.set(0, 1.66, -0.06);
+        const beard = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.36, 5), mat(0xefeae0));
+        beard.rotation.x = Math.PI;
+        beard.position.set(0, 1.15, 0.22);
+        const taiji = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 8), mat(0xefeae0));
+        taiji.rotation.x = Math.PI / 2;
+        taiji.position.set(0, 0.95, -0.4);
+        bodyGroup.add(bun, beard, taiji);
+      } else if (hero.id === 'shaman') {
+        const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.22, 6), mat(0x4a3428));
+        helm.position.y = 1.54;
+        [-0.28, 0.28].forEach(hx => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.32, 4), mat(0xebe0ca));
+          horn.position.set(hx, 1.66, 0);
+          horn.rotation.z = hx < 0 ? 0.75 : -0.75;
+          bodyGroup.add(horn);
+        });
+        const beardMat = mat(hero.stance === 'elder' ? 0xefeae0 : 0x362720);
+        const beard = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.34, 5), beardMat);
+        beard.rotation.x = Math.PI;
+        beard.position.set(0, 1.16, 0.24);
+        bodyGroup.add(helm, beard);
+        hero.beardMesh = beard;
+      }
+
+      const weaponSocket = new THREE.Group();
+      weaponSocket.position.set(armOffset + 0.08, 0.74, 0.22);
+      bodyGroup.add(weaponSocket);
+
+      const accSocket = new THREE.Group();
+      bodyGroup.add(accSocket);
+
+      const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.12), new THREE.MeshBasicMaterial({ color: 0x10131b }));
+      hpBg.position.y = 2.15;
+      const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.07), new THREE.MeshBasicMaterial({ color: 0x38c9b8 }));
+      hpFill.position.set(0, 0, 0.02);
+      hpBg.add(hpFill);
+      root.add(hpBg);
+
+      hero.mesh = root;
+      hero.bodyGroup = bodyGroup;
+      hero.weaponSocket = weaponSocket;
+      hero.accSocket = accSocket;
+      hero.hpFill = hpFill;
+      hero.hpBg = hpBg;
+
+      refreshHeroVisualGear(hero);
+      return root;
+    }
+
+    function refreshHeroVisualGear(hero) {
+      if (!hero.weaponSocket || !hero.accSocket) return;
+      while (hero.weaponSocket.children.length) hero.weaponSocket.remove(hero.weaponSocket.children[0]);
+      while (hero.accSocket.children.length) hero.accSocket.remove(hero.accSocket.children[0]);
+
+      hero.weaponSocket.add(buildWeaponMesh(hero.weaponId));
+      if (hero.accId) hero.accSocket.add(buildAccessoryMesh(hero.accId));
+      if (hero.id === 'shaman' && hero.beardMesh) {
+        hero.beardMesh.material.color.setHex(hero.stance === 'elder' ? 0xefeae0 : 0x362720);
+      }
+      hero.popAnim = 1.0;
+    }
+
+    function createEnemyMesh(type) {
+      const root = new THREE.Group();
+      const bodyGroup = new THREE.Group();
+      root.add(bodyGroup);
+
+      const isBoss = type === 'boss';
+      const isBrute = type === 'brute';
+      const isArcher = type === 'archer';
+      const scale = isBoss ? 1.58 : isBrute ? 1.22 : isArcher ? 0.90 : 0.94;
+      const col = isBoss ? 0x871d29 : isBrute ? 0x4d342b : isArcher ? 0x6e4252 : type === 'raider' ? 0xa8462c : 0x6e3d33;
+
+      const shadowDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.5 * scale, 10),
+        new THREE.MeshBasicMaterial({ color: 0x090b10, transparent: true, opacity: 0.34 })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = 0.04;
+      root.add(shadowDisc);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.72, 6), mat(col));
+      torso.position.y = 0.64;
+      torso.castShadow = true;
+      const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), mat(0x2e1f1c));
+      head.position.y = 1.22;
+      head.castShadow = true;
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.1), mat(isBoss ? 0xf3d18f : 0xe85a47, 0.2, 0, isBoss ? 0xd9a85b : 0xd93828, 0.7));
+      eye.position.set(0, 1.24, 0.19);
+      bodyGroup.add(torso, head, eye);
+
+      if (isArcher) {
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 5, 7, Math.PI), mat(0x753820));
+        bow.rotation.z = -Math.PI / 2;
+        bow.position.set(0.38, 0.85, 0.2);
+        bodyGroup.add(bow);
+      } else {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.16), mat(0xa8b0ba, 0.32, 0.65));
+        blade.position.set(0.42, 0.85, 0.24);
+        blade.rotation.x = 0.35;
+        blade.castShadow = true;
+        bodyGroup.add(blade);
+      }
+
+      if (isBrute) {
+        const shield = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.76, 0.52), mat(0x4c5463, 0.4, 0.55));
+        shield.position.set(-0.42, 0.75, 0.22);
+        bodyGroup.add(shield);
+      }
+
+      if (isBoss) {
+        [-0.25, 0.25].forEach(hx => {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.48, 4), mat(0xd9a85b, 0.35, 0.55));
+          horn.position.set(hx, 1.54, 0);
+          horn.rotation.z = hx < 0 ? 0.5 : -0.5;
+          bodyGroup.add(horn);
+        });
+        const bossRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.72, 0.88, 12),
+          new THREE.MeshBasicMaterial({ color: 0xd95238, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+        );
+        bossRing.rotation.x = -Math.PI / 2;
+        bossRing.position.y = 0.06;
+        root.add(bossRing);
+      }
+      bodyGroup.scale.setScalar(scale);
+
+      const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(0.9 * scale, 0.12), new THREE.MeshBasicMaterial({ color: 0x10131b }));
+      hpBg.position.y = 1.85 * scale;
+      const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(0.84 * scale, 0.07), new THREE.MeshBasicMaterial({ color: 0xd95238 }));
+      hpFill.position.set(0, 0, 0.02);
+      hpBg.add(hpFill);
+      root.add(hpBg);
+
+      return { root, bodyGroup, hpFill, hpBg };
+    }
+
+    // =========================================================================
+    // 5. SYNERGY ENGINE, GOLD ECONOMY & COMBAT LOGIC
+    // =========================================================================
+    function computeSynergies() {
+      let melee = 0, ranged = 0, arcane = 0;
+      state.heroes.forEach(h => {
+        const tag = WEAPONS[h.weaponId].tag;
+        if (tag === 'melee') melee++;
+        else if (tag === 'ranged') ranged++;
+        else if (tag === 'arcane') arcane++;
+      });
+      return {
+        ironWall: melee >= 2,
+        arrowVolley: ranged >= 2,
+        arcaneOrder: arcane >= 2,
+        harmony: melee >= 1 && ranged >= 1 && arcane >= 1,
+        counts: { melee, ranged, arcane }
+      };
+    }
+
+    function getUpgradeCost(hero) {
+      if (hero.stars >= 3) return null;
+      return hero.stars === 1 ? 35 : 65;
+    }
+
+    function computeHeroStats(hero) {
+      const w = WEAPONS[hero.weaponId];
+      const a = hero.accId ? ACCESSORIES[hero.accId] : null;
+      const syn = computeSynergies();
+      const isHigh = HIGH_GROUND_TILES.has(`${hero.gridX},${hero.gridZ}`);
+      const starMult = 1 + (hero.stars - 1) * 0.28;
+
+      const maxHp = Math.round(hero.baseHp * starMult * (a && a.hpMult ? a.hpMult : 1));
+      const atk = Math.round(
+        (hero.baseAtk + w.atk) * starMult
+        * (a && a.atkMult ? a.atkMult : 1)
+        * (isHigh ? 1.15 : 1)
+        * (syn.harmony ? 1.15 : 1)
+      );
+      const range = w.range * (isHigh ? 1.3 : 1);
+      const rate = w.rate * (a && a.rateMult ? a.rateMult : 1) * (syn.arrowVolley ? 1.18 : 1);
+      const aoe = w.aoe * (a && a.aoeMult ? a.aoeMult : 1);
+      const moveSpeed = hero.moveSpeed * (a && a.spdMult ? a.spdMult : 1);
+      const crit = (a && a.crit ? a.crit : 0.08);
+
+      return { maxHp, atk, range, rate, aoe, moveSpeed, crit, isHigh, weapon: w, acc: a, syn };
+    }
+
+    function initRun() {
+      state.heroes.forEach(h => { if (h.mesh) scene.remove(h.mesh); });
+      state.enemies.forEach(e => { if (e.mesh) scene.remove(e.mesh); });
+      projectiles.forEach(p => scene.remove(p.mesh));
+      enemyProjectiles.forEach(p => scene.remove(p.mesh));
+      particles.forEach(p => scene.remove(p.mesh));
+      slashArcs.forEach(s => scene.remove(s.mesh));
+      projectiles.length = 0; enemyProjectiles.length = 0; particles.length = 0; slashArcs.length = 0;
+
+      state.phase = 'prep';
+      state.wave = 1;
+      state.gold = 60;
+      state.caravanHp = 100;
+      state.caravanMaxHp = 100;
+      state.ultCharge = 35;
+      state.totalKills = 0;
+      state.selectedHeroId = 'chieftain';
+      state.enemies = [];
+      state.spawnQueue = [];
+
+      state.heroes = HERO_TEMPLATES.map(tpl => {
+        const h = {
+          ...tpl,
+          stars: 1,
+          alive: true,
+          hp: tpl.baseHp,
+          maxHp: tpl.baseHp,
+          atkCd: 0,
+          hopPhase: Math.random() * Math.PI * 2,
+          swingAnim: 0,
+          hitFlash: 0,
+          popAnim: 0,
+          pos: gridToWorld(tpl.gridX, tpl.gridZ),
+          targetPos: gridToWorld(tpl.gridX, tpl.gridZ)
+        };
+        const st = computeHeroStats(h);
+        h.hp = st.maxHp;
+        h.maxHp = st.maxHp;
+        const mesh = createHeroMesh(h);
+        mesh.position.copy(h.pos);
+        mesh.rotation.y = Math.PI / 2;
+        scene.add(mesh);
+        return h;
+      });
+
+      document.getElementById('end-modal').classList.add('hidden');
+      document.getElementById('end-modal').classList.remove('flex');
+      document.getElementById('reward-modal').classList.add('hidden');
+      document.getElementById('reward-modal').classList.remove('flex');
+
+      renderUI();
+      showToast('已激活「六部合璧」与「重装铁壁」光环！点地布阵或花金币升星');
+    }
+
+    function startWave() {
+      if (state.phase !== 'prep') return;
+      SFX.play('horn');
+      state.phase = 'battle';
+      state.enemies = [];
+      state.spawnQueue = [];
+      state.spawnTimer = 0.2;
+
+      state.heroes.forEach(h => {
+        const st = computeHeroStats(h);
+        h.maxHp = st.maxHp;
+        h.hp = st.maxHp;
+        h.alive = true;
+        h.mesh.visible = true;
+        h.atkCd = 0.2;
+      });
+
+      const w = state.wave;
+      const count = 5 + w * 3;
+      for (let i = 0; i < count; i++) {
+        let type = 'bandit';
+        if (w >= 2 && i % 4 === 1) type = 'raider';
+        if (w >= 3 && i % 5 === 2) type = 'brute';
+        if (w >= 3 && i % 4 === 3) type = 'archer';
+        state.spawnQueue.push(type);
+      }
+      if (w === state.maxWaves) {
+        state.spawnQueue.push('boss');
+      }
+
+      renderUI();
+      showToast(w === state.maxWaves ? '最终波：大漠汗王亲征！' : `第 ${w} 波敌军正在逼近沙盘！`);
+    }
+
+    function spawnEnemy(type) {
+      const row = [0, 1, 2, 3, 4][Math.floor(Math.random() * 5)];
+      const p = gridToWorld(GRID_COLS - 1, row);
+      p.x += 1.3;
+      p.y = 0;
+
+      const waveScale = 1 + (state.wave - 1) * 0.26;
+      const baseHp = type === 'boss' ? 760 : type === 'brute' ? 175 : type === 'archer' ? 78 : type === 'raider' ? 84 : 96;
+      const baseAtk = type === 'boss' ? 28 : type === 'brute' ? 18 : type === 'archer' ? 13 : 12;
+      const speed = type === 'boss' ? 1.15 : type === 'raider' ? 2.35 : type === 'brute' ? 1.22 : type === 'archer' ? 1.45 : 1.65;
+
+      const built = createEnemyMesh(type);
+      built.root.position.copy(p);
+      built.root.rotation.y = -Math.PI / 2;
+      scene.add(built.root);
+
+      state.enemies.push({
+        type,
+        hp: Math.round(baseHp * waveScale),
+        maxHp: Math.round(baseHp * waveScale),
+        atk: Math.round(baseAtk * (1 + (state.wave - 1) * 0.15)),
+        speed,
+        atkCd: 0.45,
+        slowTimer: 0,
+        bleedTimer: 0,
+        hitFlash: 0,
+        hopPhase: Math.random() * 6.28,
+        pos: p.clone(),
+        mesh: built.root,
+        bodyGroup: built.bodyGroup,
+        hpFill: built.hpFill,
+        hpBg: built.hpBg
+      });
+    }
+
+    function spawnParticles(pos, color, count = 6, spread = 0.9) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.10, 0), mat(color, 0.4));
+        m.position.copy(pos).add(new THREE.Vector3(0, 0.7, 0));
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vel: new THREE.Vector3((Math.random() - 0.5) * spread * 4, 2.2 + Math.random() * 2.5, (Math.random() - 0.5) * spread * 4),
+          life: 0.42 + Math.random() * 0.24
+        });
+      }
+    }
+
+    function spawnSlashArc(pos, rotY, color, radius = 1.35) {
+      const geo = new THREE.RingGeometry(radius * 0.55, radius, 10, 1, -Math.PI * 0.4, Math.PI * 0.8);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.82 }));
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = -rotY + Math.PI / 2;
+      m.position.set(pos.x, pos.y + 0.72, pos.z);
+      scene.add(m);
+      slashArcs.push({ mesh: m, life: 0.22, maxLife: 0.22 });
+    }
+
+    function floatText(worldPos, text, color = '#f3d18f') {
+      const v = worldPos.clone().add(new THREE.Vector3(0, 1.9, 0));
+      v.project(camera);
+      if (v.z > 1) return;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      const el = document.createElement('div');
+      el.className = 'damage-float';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.color = color;
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 780);
+    }
+
+    function damageEnemy(enemy, amount, sourceHero, opts = {}) {
+      if (enemy.hp <= 0) return;
+      let dmg = Math.round(amount);
+      const st = sourceHero ? computeHeroStats(sourceHero) : null;
+      const syn = computeSynergies();
+      let isCrit = false;
+
+      if (sourceHero && st) {
+        if (sourceHero.id === 'assassin' && enemy.hp === enemy.maxHp) isCrit = true;
+        else if (Math.random() < st.crit) isCrit = true;
+      }
+      if (isCrit) dmg = Math.round(dmg * 1.65);
+
+      enemy.hp -= dmg;
+      enemy.hitFlash = 0.14;
+      if (opts.slow) enemy.slowTimer = syn.arcaneOrder ? 3.2 : 2.4;
+      if (opts.bleed) enemy.bleedTimer = 3.0;
+      if (opts.knockback) {
+        enemy.pos.x = Math.min((GRID_COLS / 2) * TILE_SIZE + 0.6, enemy.pos.x + opts.knockback);
+      }
+
+      floatText(enemy.pos, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#f3d18f' : '#efeae0');
+      spawnParticles(enemy.pos, isCrit ? 0xe8c468 : 0xd95238, isCrit ? 6 : 3, 0.7);
+
+      const ultGain = (sourceHero && sourceHero.accId === 'gourd') ? 5.2 : 3.6;
+      const alchemistAlive = state.heroes.some(h => h.id === 'alchemist' && h.alive);
+      state.ultCharge = Math.min(100, state.ultCharge + ultGain * (alchemistAlive ? 1.25 : 1) * (syn.arcaneOrder ? 1.35 : 1));
+
+      if (enemy.hp <= 0) {
+        scene.remove(enemy.mesh);
+        state.totalKills++;
+        const bonus = (sourceHero && sourceHero.accId === 'feather') ? 4 : 0;
+        state.gold += (enemy.type === 'boss' ? 45 : 8) + bonus;
+        spawnParticles(enemy.pos, 0xd9a85b, 9, 1.1);
+        updateHudNumbers();
+      }
+    }
+
+    function damageHero(hero, rawDmg, attacker) {
+      if (!hero || !hero.alive) return;
+      const syn = computeSynergies();
+      let dmg = rawDmg;
+      if (hero.id === 'chieftain') dmg *= 0.8;
+      if (hero.id === 'vanguard') dmg *= 0.75;
+      if (syn.ironWall && WEAPONS[hero.weaponId].tag === 'melee') dmg *= 0.85;
+      hero.hp -= Math.round(dmg);
+      hero.hitFlash = 0.14;
+      if (hero.accId === 'pauldron' && attacker && attacker.hp > 0) {
+        damageEnemy(attacker, 10, hero, { knockback: 0.35 });
+      }
+      if (hero.hp <= 0) {
+        hero.alive = false;
+        hero.mesh.visible = false;
+        spawnParticles(hero.pos, 0xefeae0, 8, 1.0);
+        showToast(`${hero.name} 暂时退场，本波结束后归队`);
+      }
+    }
+
+    function triggerComboUltimate() {
+      if (state.phase !== 'battle' || state.ultCharge < 100) return;
+      state.ultCharge = 0;
+      screenShake = 1.0;
+      SFX.play('ult');
+      showToast('双人合击：太极雷符 × 穿云箭雨！');
+
+      state.enemies.forEach(e => {
+        if (e.hp > 0) {
+          damageEnemy(e, 72 + state.wave * 18, null, { slow: true, knockback: 0.8 });
+          spawnParticles(e.pos, 0x38c9b8, 10, 1.3);
+        }
+      });
+      state.heroes.forEach(h => {
+        if (h.alive) {
+          h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.25));
+          floatText(h.pos, '+合击回气', '#8be3d6');
+        }
+      });
+      updateHudNumbers();
+    }
+
+    function updateBattle(dt) {
+      if (state.spawnQueue.length > 0) {
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) {
+          spawnEnemy(state.spawnQueue.shift());
+          state.spawnTimer = Math.max(0.55, 1.32 - state.wave * 0.11);
+        }
+      }
+
+      state.enemies = state.enemies.filter(e => e.hp > 0);
+
+      // Update Heroes
+      state.heroes.forEach(h => {
+        if (!h.alive) return;
+        const st = computeHeroStats(h);
+        h.maxHp = st.maxHp;
+
+        if (h.accId === 'gourd' && h.hp < h.maxHp) {
+          h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.04 * dt);
+        }
+
+        const toTile = h.targetPos.clone().sub(h.pos);
+        const distTile = Math.hypot(toTile.x, toTile.z);
+        if (distTile > 0.12) {
+          const step = Math.min(distTile, st.moveSpeed * 1.45 * dt);
+          h.pos.x += (toTile.x / distTile) * step;
+          h.pos.z += (toTile.z / distTile) * step;
+          h.pos.y += (h.targetPos.y - h.pos.y) * Math.min(1, dt * 10);
+          h.mesh.rotation.y = Math.atan2(toTile.x, toTile.z);
+          h.hopPhase += dt * 14;
+        } else {
+          h.pos.y += (h.targetPos.y - h.pos.y) * Math.min(1, dt * 10);
+        }
+
+        let nearest = null, minD = Infinity;
+        for (const e of state.enemies) {
+          const d = Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z);
+          if (d < minD) { minD = d; nearest = e; }
+        }
+
+        if (h.id === 'alchemist') {
+          state.enemies.forEach(e => {
+            if (Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z) < 2.6) {
+              e.slowTimer = Math.max(e.slowTimer, 0.3);
+            }
+          });
+        }
+
+        h.atkCd -= dt;
+        if (nearest) {
+          if (distTile <= 0.12) {
+            h.mesh.rotation.y = Math.atan2(nearest.pos.x - h.pos.x, nearest.pos.z - h.pos.z);
+          }
+
+          if (minD <= st.range) {
+            if (h.atkCd <= 0) {
+              const hpRatio = h.hp / h.maxHp;
+              const berserkMult = (h.id === 'chieftain') ? (1 + (1 - hpRatio) * 0.65) : 1;
+              h.atkCd = 1 / (st.rate * berserkMult);
+              h.swingAnim = 1.0;
+
+              const kb = (st.weapon.knockback || 0) + (st.acc && st.acc.knockback ? st.acc.knockback : 0);
+
+              if (st.weapon.type === 'melee') {
+                SFX.play('hit');
+                spawnSlashArc(h.pos, h.mesh.rotation.y, h.palette.accent, Math.max(1.2, st.aoe));
+                if (st.aoe > 0) {
+                  state.enemies.forEach(e => {
+                    if (Math.hypot(e.pos.x - nearest.pos.x, e.pos.z - nearest.pos.z) <= st.aoe) {
+                      damageEnemy(e, st.atk, h, { knockback: kb, bleed: st.weapon.bleed });
+                    }
+                  });
+                } else {
+                  damageEnemy(nearest, st.atk, h, { knockback: kb, bleed: st.weapon.bleed });
+                }
+              } else if (st.weapon.type === 'totem') {
+                SFX.play('magic');
+                const isElder = (h.id !== 'shaman' || h.stance === 'elder');
+                if (isElder) {
+                  spawnSlashArc(h.pos, 0, 0x38c9b8, Math.max(2.2, st.aoe));
+                  state.heroes.forEach(ally => {
+                    if (ally.alive && Math.hypot(ally.pos.x - h.pos.x, ally.pos.z - h.pos.z) <= Math.max(2.6, st.aoe + 0.6)) {
+                      const heal = Math.round(st.atk * 0.85);
+                      ally.hp = Math.min(ally.maxHp, ally.hp + heal);
+                      floatText(ally.pos, `+${heal}`, '#8be3d6');
+                    }
+                  });
+                  damageEnemy(nearest, st.atk * 0.85, h, { knockback: kb });
+                } else {
+                  spawnSlashArc(nearest.pos, 0, 0x67c2e8, Math.max(2.2, st.aoe));
+                  state.enemies.forEach(e => {
+                    if (Math.hypot(e.pos.x - nearest.pos.x, e.pos.z - nearest.pos.z) <= Math.max(2.2, st.aoe)) {
+                      damageEnemy(e, st.atk * 1.15, h, { slow: true, knockback: kb });
+                    }
+                  });
+                }
+              } else {
+                SFX.play(st.weapon.type === 'ranged' ? 'bow' : 'magic');
+                const projMesh = new THREE.Mesh(
+                  st.weapon.type === 'ranged'
+                    ? new THREE.CylinderGeometry(0.04, 0.04, 0.72, 4)
+                    : new THREE.BoxGeometry(0.28, 0.36, 0.06),
+                  mat(st.weapon.projColor || 0xe8c468, 0.25, 0.1, st.weapon.projColor || 0xe8c468, 0.35)
+                );
+                projMesh.position.copy(h.pos).add(new THREE.Vector3(0, 1.0, 0));
+                scene.add(projMesh);
+                projectiles.push({
+                  mesh: projMesh,
+                  pos: projMesh.position.clone(),
+                  target: nearest,
+                  speed: st.weapon.type === 'ranged' ? 14.5 : 10.5,
+                  dmg: st.atk,
+                  aoe: st.aoe,
+                  slow: st.weapon.slow,
+                  knockback: kb,
+                  source: h,
+                  isBow: st.weapon.type === 'ranged'
+                });
+              }
+            }
+          } else if (distTile <= 0.12 && st.weapon.type === 'melee' && minD < 3.6) {
+            const dx = nearest.pos.x - h.pos.x;
+            const dz = nearest.pos.z - h.pos.z;
+            const step = st.moveSpeed * 0.75 * dt;
+            h.pos.x += (dx / minD) * step;
+            h.pos.z += (dz / minD) * step;
+            h.hopPhase += dt * 11;
+          }
+        }
+      });
+
+      // Hero Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        if (!p.target || p.target.hp <= 0) {
+          scene.remove(p.mesh);
+          projectiles.splice(i, 1);
+          continue;
+        }
+        const dest = p.target.pos.clone().add(new THREE.Vector3(0, 0.85, 0));
+        const dir = dest.clone().sub(p.pos);
+        const dist = dir.length();
+        if (dist <= p.speed * dt + 0.25) {
+          if (p.aoe > 0) {
+            spawnSlashArc(p.target.pos, 0, 0xe8c468, p.aoe);
+            state.enemies.forEach(e => {
+              if (Math.hypot(e.pos.x - p.target.pos.x, e.pos.z - p.target.pos.z) <= p.aoe) {
+                damageEnemy(e, p.dmg, p.source, { slow: p.slow, knockback: p.knockback });
+              }
+            });
+          } else {
+            damageEnemy(p.target, p.dmg, p.source, { slow: p.slow, knockback: p.knockback });
+          }
+          scene.remove(p.mesh);
+          projectiles.splice(i, 1);
+        } else {
+          dir.normalize();
+          p.pos.addScaledVector(dir, p.speed * dt);
+          p.mesh.position.copy(p.pos);
+          if (p.isBow) {
+            p.mesh.lookAt(dest);
+            p.mesh.rotateX(Math.PI / 2);
+          } else {
+            p.mesh.rotation.y += dt * 10;
+          }
+        }
+      }
+
+      // Enemy Projectiles (Desert Archers)
+      for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+        const p = enemyProjectiles[i];
+        if (!p.target || !p.target.alive) {
+          scene.remove(p.mesh);
+          enemyProjectiles.splice(i, 1);
+          continue;
+        }
+        const dest = p.target.pos.clone().add(new THREE.Vector3(0, 0.85, 0));
+        const dir = dest.clone().sub(p.pos);
+        const dist = dir.length();
+        if (dist <= p.speed * dt + 0.25) {
+          damageHero(p.target, p.dmg, p.source);
+          scene.remove(p.mesh);
+          enemyProjectiles.splice(i, 1);
+        } else {
+          dir.normalize();
+          p.pos.addScaledVector(dir, p.speed * dt);
+          p.mesh.position.copy(p.pos);
+          p.mesh.lookAt(dest);
+          p.mesh.rotateX(Math.PI / 2);
+        }
+      }
+
+      // Update Enemies
+      const caravanPos = gridToWorld(0, 2);
+      state.enemies.forEach(e => {
+        if (e.hp <= 0) return;
+        if (e.slowTimer > 0) e.slowTimer -= dt;
+        if (e.bleedTimer > 0) {
+          e.bleedTimer -= dt;
+          e.hp -= 8 * dt;
+          if (e.hp <= 0) {
+            scene.remove(e.mesh);
+            state.totalKills++;
+            state.gold += 8;
+            return;
+          }
+        }
+
+        let targetHero = null, bestScore = Infinity;
+        const detectRange = e.type === 'archer' ? 5.2 : 3.8;
+        state.heroes.forEach(h => {
+          if (!h.alive) return;
+          const d = Math.hypot(h.pos.x - e.pos.x, h.pos.z - e.pos.z);
+          const score = (h.id === 'vanguard' && d < 3.6) ? d * 0.42 : d;
+          if (d < detectRange && score < bestScore) { bestScore = score; targetHero = h; }
+        });
+
+        const dest = targetHero ? targetHero.pos : caravanPos;
+        const dx = dest.x - e.pos.x;
+        const dz = dest.z - e.pos.z;
+        const d = Math.hypot(dx, dz);
+        const atkDist = e.type === 'archer' && targetHero ? 4.4 : (targetHero ? 1.38 : 1.82);
+
+        e.mesh.rotation.y = Math.atan2(dx, dz);
+        e.atkCd -= dt;
+
+        if (d > atkDist) {
+          const spd = e.speed * (e.slowTimer > 0 ? 0.50 : 1);
+          e.pos.x += (dx / d) * spd * dt;
+          e.pos.z += (dz / d) * spd * dt;
+          e.hopPhase += dt * (e.slowTimer > 0 ? 6 : 11);
+        } else if (e.atkCd <= 0) {
+          e.atkCd = e.type === 'archer' ? 1.55 : 1.15;
+          if (targetHero) {
+            if (e.type === 'archer') {
+              const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.65, 4), mat(0xd95238, 0.3, 0, 0xd95238, 0.4));
+              bolt.position.copy(e.pos).add(new THREE.Vector3(0, 1.0, 0));
+              scene.add(bolt);
+              enemyProjectiles.push({ mesh: bolt, pos: bolt.position.clone(), target: targetHero, speed: 11, dmg: e.atk, source: e });
+            } else if (e.type === 'boss') {
+              // Boss AoE cleave shockwave
+              spawnSlashArc(e.pos, e.mesh.rotation.y, 0xd95238, 2.3);
+              screenShake = Math.max(screenShake, 0.35);
+              state.heroes.forEach(h => {
+                if (h.alive && Math.hypot(h.pos.x - e.pos.x, h.pos.z - e.pos.z) <= 2.4) {
+                  damageHero(h, e.atk, e);
+                }
+              });
+            } else {
+              damageHero(targetHero, e.atk, e);
+            }
+          } else {
+            state.caravanHp = Math.max(0, state.caravanHp - e.atk);
+            screenShake = 0.5;
+            SFX.play('hit');
+            floatText(caravanPos, `-${e.atk} 镖车`, '#f07167');
+            updateHudNumbers();
+            if (state.caravanHp <= 0) {
+              endGame(false);
+            }
+          }
+        }
+      });
+
+      if (state.phase === 'battle' && state.spawnQueue.length === 0 && state.enemies.every(e => e.hp <= 0)) {
+        if (state.wave >= state.maxWaves) {
+          endGame(true);
+        } else {
+          openRewardModal();
+        }
+      }
+    }
+
+    function openRewardModal() {
+      state.phase = 'reward';
+      SFX.play('horn');
+      const modal = document.getElementById('reward-modal');
+      document.getElementById('reward-title').textContent = `第 ${state.wave} 波击退成功`;
+
+      const eligible = state.heroes.filter(h => h.stars < 3);
+      const heroA = eligible[Math.floor(Math.random() * eligible.length)] || state.heroes[0];
+      const heroB = eligible[(eligible.indexOf(heroA) + 1) % Math.max(1, eligible.length)] || state.heroes[1];
+
+      const options = [
+        {
+          icon: heroA.icon,
+          badge: '免费升星',
+          title: `${heroA.name} 升至 ${Math.min(3, heroA.stars + 1)}★`,
+          desc: '基础生命与攻击永久 +28%，无需消耗金币',
+          apply: () => {
+            if (heroA.stars < 3) heroA.stars++;
+            heroA.popAnim = 1.0;
+            showToast(`${heroA.name} 晋升至 ${heroA.stars} 星`);
+          }
+        },
+        {
+          icon: '🪙',
+          badge: '丝路赏金',
+          title: '商队军饷 +55 金币',
+          desc: '获得 55 枚金币，可自由选择任意主力升星或修车',
+          apply: () => {
+            state.gold += 55;
+            showToast('商队军饷 +55 金币');
+          }
+        },
+        {
+          icon: '🛠️',
+          badge: '镖车整修',
+          title: '加固镖车 & 满额怒气',
+          desc: '恢复 35 点镖车耐久，下一波开局获得 60% 合击怒气',
+          apply: () => {
+            state.caravanHp = Math.min(state.caravanMaxHp, state.caravanHp + 35);
+            state.ultCharge = Math.min(100, state.ultCharge + 60);
+            showToast('镖车已加固，合击怒气飙升');
+          }
+        }
+      ];
+
+      const cardsEl = document.getElementById('reward-cards');
+      cardsEl.innerHTML = '';
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'glass-chip rounded-2xl p-4 text-left flex flex-col justify-between gap-2';
+        btn.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-2xl">${opt.icon}</span>
+              <span class="mono-num text-[10px] px-2 py-0.5 rounded-full bg-[#d9a85b]/15 text-[#f3d18f] border border-[#d9a85b]/30">${opt.badge}</span>
+            </div>
+            <div class="font-bold text-sm sm:text-base text-[#efeae0]">${opt.title}</div>
+            <p class="text-xs text-[#9aa1ad] mt-1 leading-relaxed">${opt.desc}</p>
+          </div>
+          <div class="mono-num text-xs font-bold text-[#d9a85b] mt-1">领取补给 →</div>
+        `;
+        btn.addEventListener('click', () => {
+          SFX.play('upgrade');
+          opt.apply();
+          state.wave++;
+          state.phase = 'prep';
+          state.heroes.forEach(h => {
+            const st = computeHeroStats(h);
+            h.maxHp = st.maxHp;
+            h.hp = st.maxHp;
+            h.alive = true;
+            h.mesh.visible = true;
+            h.pos.copy(gridToWorld(h.gridX, h.gridZ));
+            h.targetPos.copy(h.pos);
+            h.mesh.rotation.y = Math.PI / 2;
+          });
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          renderUI();
+        });
+        cardsEl.appendChild(btn);
+      });
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function endGame(victory) {
+      state.phase = 'end';
+      const modal = document.getElementById('end-modal');
+      document.getElementById('end-badge').textContent = victory ? 'VICTORY · 丝路贯通' : 'DEFEAT · 镖车损毁';
+      document.getElementById('end-title').textContent = victory ? '护镖大捷' : '卷土重来';
+      document.getElementById('end-desc').textContent = victory
+        ? '你的六部流派混搭军团成功击退大漠汗王，守住了丝路商队。'
+        : '建议用金币优先给前排升星，把射手放上沙岩高地，并激活全队羁绊。';
+      document.getElementById('end-waves').textContent = `${victory ? state.maxWaves : state.wave - 1} / ${state.maxWaves}`;
+      document.getElementById('end-kills').textContent = state.totalKills;
+      document.getElementById('end-hp').textContent = state.caravanHp;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      renderUI();
+    }
+
+    // =========================================================================
+    // 6. INPUT HANDLING (WITH LIVE TILE HOVER PREVIEW)
+    // =========================================================================
+    function setupInputHandlers(dom) {
+      dom.addEventListener('pointerdown', e => {
+        SFX.init();
+        isOrbiting = true;
+        pointerMoved = false;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+      });
+
+      window.addEventListener('pointermove', e => {
+        const rect = dom.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        if (isOrbiting) {
+          const dx = e.clientX - lastPointerX;
+          const dy = e.clientY - lastPointerY;
+          if (Math.hypot(dx, dy) > 4) pointerMoved = true;
+          if (pointerMoved) {
+            cameraYaw -= dx * 0.0065;
+            cameraPitch = Math.max(0.32, Math.min(1.18, cameraPitch + dy * 0.0055));
+            lastPointerX = e.clientX;
+            lastPointerY = e.clientY;
+          }
+          return;
+        }
+
+        if (state.phase === 'prep' || state.phase === 'battle') {
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(tileMeshes, false);
+          if (hits.length > 0 && !hits[0].object.userData.isCaravan) {
+            const ud = hits[0].object.userData;
+            const wp = gridToWorld(ud.gx, ud.gz);
+            hoverTileMesh.position.set(wp.x, wp.y + 0.08, wp.z);
+            hoverTileMesh.visible = true;
+          } else {
+            hoverTileMesh.visible = false;
+          }
+        }
+      });
+
+      window.addEventListener('pointerup', e => {
+        if (!isOrbiting) return;
+        isOrbiting = false;
+        if (pointerMoved || state.phase === 'reward' || state.phase === 'end') return;
+
+        const rect = dom.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const heroMeshes = state.heroes.filter(h => h.alive).map(h => h.mesh);
+        const heroHits = raycaster.intersectObjects(heroMeshes, true);
+        if (heroHits.length > 0) {
+          let obj = heroHits[0].object;
+          while (obj.parent && !state.heroes.some(h => h.mesh === obj)) obj = obj.parent;
+          const clicked = state.heroes.find(h => h.mesh === obj);
+          if (clicked) {
+            state.selectedHeroId = clicked.id;
+            clicked.popAnim = 0.7;
+            SFX.play('move');
+            renderUI();
+            return;
+          }
+        }
+
+        const tileHits = raycaster.intersectObjects(tileMeshes, false);
+        if (tileHits.length > 0) {
+          const ud = tileHits[0].object.userData;
+          if (ud.isCaravan) {
+            showToast('镖车位置不可部署，请选择其他沙盘方格');
+            return;
+          }
+          const sel = state.heroes.find(h => h.id === state.selectedHeroId);
+          if (!sel || !sel.alive) return;
+
+          const occupant = state.heroes.find(h => h.id !== sel.id && h.alive && h.gridX === ud.gx && h.gridZ === ud.gz);
+          if (occupant) {
+            occupant.gridX = sel.gridX;
+            occupant.gridZ = sel.gridZ;
+            occupant.targetPos = gridToWorld(occupant.gridX, occupant.gridZ);
+            if (state.phase === 'prep') occupant.pos.copy(occupant.targetPos);
+          }
+
+          sel.gridX = ud.gx;
+          sel.gridZ = ud.gz;
+          sel.targetPos = gridToWorld(ud.gx, ud.gz);
+          if (state.phase === 'prep') sel.pos.copy(sel.targetPos);
+          sel.popAnim = 0.8;
+          SFX.play('move');
+          if (ud.isHigh) showToast(`${sel.name} 占据沙岩高地：射程 +30% · 攻击 +15%`);
+          renderUI();
+        }
+      });
+
+      window.addEventListener('keydown', e => {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerComboUltimate();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. UI RENDERING & BINDINGS
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(msg) {
+      const wrap = document.getElementById('toast-banner');
+      document.getElementById('toast-text').textContent = msg;
+      wrap.classList.remove('opacity-0');
+      wrap.classList.add('opacity-100');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        wrap.classList.remove('opacity-100');
+        wrap.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function updateHudNumbers() {
+      document.getElementById('hud-wave').textContent = `${state.wave}/${state.maxWaves}`;
+      document.getElementById('hud-gold').textContent = state.gold;
+      document.getElementById('hud-caravan-hp').textContent = state.caravanHp;
+      const pct = Math.max(0, (state.caravanHp / state.caravanMaxHp) * 100);
+      document.getElementById('hud-caravan-bar').style.width = `${pct}%`;
+
+      const repairBtn = document.getElementById('btn-repair');
+      repairBtn.disabled = state.gold < 25 || state.caravanHp >= state.caravanMaxHp;
+
+      const ultBtn = document.getElementById('btn-ult');
+      const ultLabel = document.getElementById('btn-ult-label');
+      const ready = state.ultCharge >= 100;
+      ultBtn.disabled = !ready;
+      ultLabel.textContent = ready ? '释放双人合击' : `合击 ${Math.floor(state.ultCharge)}%`;
+      ultBtn.classList.toggle('btn-ult-ready', ready);
+
+      const sel = state.heroes.find(h => h.id === state.selectedHeroId);
+      const upBtn = document.getElementById('btn-upgrade-hero');
+      if (sel && upBtn) {
+        const cost = getUpgradeCost(sel);
+        if (cost === null) {
+          upBtn.textContent = '已满星';
+          upBtn.disabled = true;
+        } else {
+          upBtn.textContent = `升星 ${cost}金`;
+          upBtn.disabled = state.gold < cost;
+        }
+      }
+    }
+
+    function renderSynergyBar() {
+      const syn = computeSynergies();
+      const el = document.getElementById('synergy-bar');
+      const items = [
+        { active: syn.harmony, label: '六部合璧 +15%攻' },
+        { active: syn.ironWall, label: `重装铁壁(${syn.counts.melee}/2) -15%伤` },
+        { active: syn.arrowVolley, label: `飞羽箭阵(${syn.counts.ranged}/2) +18%速` },
+        { active: syn.arcaneOrder, label: `玄门法阵(${syn.counts.arcane}/2) +35%怒` }
+      ];
+      el.innerHTML = '';
+      items.forEach(item => {
+        if (!item.active && window.innerWidth < 640) return;
+        const span = document.createElement('span');
+        span.className = `synergy-pill ${item.active ? '' : 'inactive'}`;
+        span.textContent = item.label;
+        el.appendChild(span);
+      });
+    }
+
+    function renderUI() {
+      updateHudNumbers();
+      renderSynergyBar();
+
+      const isPrep = state.phase === 'prep';
+      document.getElementById('phase-badge').textContent = isPrep ? '整备布阵 · 自由换装' : '战斗中 · 可随时调兵';
+      document.getElementById('wave-intel').textContent = WAVE_INTEL_DESC[Math.min(state.wave - 1, WAVE_INTEL_DESC.length - 1)];
+      document.getElementById('btn-start-wave').classList.toggle('hidden', !isPrep);
+      document.getElementById('btn-ult').classList.toggle('hidden', isPrep);
+
+      const sel = state.heroes.find(h => h.id === state.selectedHeroId) || state.heroes[0];
+      if (sel) {
+        const st = computeHeroStats(sel);
+        document.getElementById('insp-avatar').textContent = sel.icon;
+        document.getElementById('insp-name').textContent = `${sel.num}. ${sel.name}`;
+        document.getElementById('insp-stars').textContent = '★'.repeat(sel.stars);
+        document.getElementById('insp-passive').textContent = sel.passive;
+        document.getElementById('insp-highground').classList.toggle('hidden', !st.isHigh);
+
+        const stanceBtn = document.getElementById('btn-shaman-stance');
+        if (sel.id === 'shaman') {
+          stanceBtn.classList.remove('hidden');
+          stanceBtn.textContent = sel.stance === 'elder' ? '形态：白须长老(回血)' : '形态：黑须战巫(霜冻)';
+        } else {
+          stanceBtn.classList.add('hidden');
+        }
+
+        document.getElementById('stat-hp').textContent = st.maxHp;
+        document.getElementById('stat-atk').textContent = st.atk;
+        document.getElementById('stat-rng').textContent = st.range.toFixed(1);
+        document.getElementById('stat-spd').textContent = `${st.rate.toFixed(1)}/s`;
+
+        const wBar = document.getElementById('weapon-bar');
+        wBar.innerHTML = '';
+        state.unlockedWeapons.forEach(wId => {
+          const w = WEAPONS[wId];
+          const b = document.createElement('button');
+          b.className = `glass-chip rounded-lg px-2 py-1 text-xs flex items-center gap-1 shrink-0 ${sel.weaponId === wId ? 'active text-[#f6e4bc]' : 'text-[#b7bdc9]'}`;
+          b.title = w.desc;
+          b.innerHTML = `<span>${w.icon}</span><span>${w.name}</span>`;
+          b.addEventListener('click', () => {
+            sel.weaponId = wId;
+            refreshHeroVisualGear(sel);
+            SFX.play('equip');
+            showToast(`${sel.name} 换装「${w.name}」：${w.desc}`);
+            renderUI();
+          });
+          wBar.appendChild(b);
+        });
+
+        const aBar = document.getElementById('acc-bar');
+        aBar.innerHTML = '';
+        state.unlockedAccs.forEach(aId => {
+          const a = ACCESSORIES[aId];
+          const b = document.createElement('button');
+          b.className = `glass-chip rounded-lg px-2 py-1 text-xs flex items-center gap-1 shrink-0 ${sel.accId === aId ? 'active-teal text-[#b3f2e9]' : 'text-[#b7bdc9]'}`;
+          b.title = a.desc;
+          b.innerHTML = `<span>${a.icon}</span><span>${a.name}</span>`;
+          b.addEventListener('click', () => {
+            sel.accId = aId;
+            const newSt = computeHeroStats(sel);
+            sel.maxHp = newSt.maxHp;
+            if (state.phase === 'prep') sel.hp = sel.maxHp;
+            refreshHeroVisualGear(sel);
+            SFX.play('equip');
+            showToast(`${sel.name} 佩戴「${a.name}」：${a.desc}`);
+            renderUI();
+          });
+          aBar.appendChild(b);
+        });
+      }
+
+      const rBar = document.getElementById('roster-bar');
+      rBar.innerHTML = '';
+      state.heroes.forEach(h => {
+        const w = WEAPONS[h.weaponId];
+        const b = document.createElement('button');
+        b.className = `glass-chip rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 shrink-0 ${state.selectedHeroId === h.id ? 'active' : ''} ${!h.alive ? 'opacity-40' : ''}`;
+        b.innerHTML = `
+          <span class="text-sm">${w.icon}</span>
+          <div class="text-left leading-tight">
+            <div class="text-[11px] font-bold text-[#efeae0]">${h.name}</div>
+            <div class="mono-num text-[10px] text-[#d9a85b]">${'★'.repeat(h.stars)}</div>
+          </div>
+        `;
+        b.addEventListener('click', () => {
+          state.selectedHeroId = h.id;
+          h.popAnim = 0.65;
+          SFX.play('move');
+          renderUI();
+        });
+        rBar.appendChild(b);
+      });
+    }
+
+    // Bind Controls
+    document.getElementById('btn-start-wave').addEventListener('click', startWave);
+    document.getElementById('btn-ult').addEventListener('click', triggerComboUltimate);
+    document.getElementById('btn-restart').addEventListener('click', initRun);
+    document.getElementById('btn-upgrade-hero').addEventListener('click', () => {
+      const sel = state.heroes.find(h => h.id === state.selectedHeroId);
+      if (!sel) return;
+      const cost = getUpgradeCost(sel);
+      if (cost === null || state.gold < cost) return;
+      state.gold -= cost;
+      sel.stars++;
+      const newSt = computeHeroStats(sel);
+      sel.maxHp = newSt.maxHp;
+      sel.hp = Math.min(sel.maxHp, sel.hp + Math.round(sel.maxHp * 0.3));
+      sel.popAnim = 1.0;
+      spawnParticles(sel.pos, 0xf3d18f, 12, 1.0);
+      SFX.play('upgrade');
+      showToast(`${sel.name} 锻造晋升至 ${sel.stars}★！`);
+      renderUI();
+    });
+    document.getElementById('btn-repair').addEventListener('click', () => {
+      if (state.gold < 25 || state.caravanHp >= state.caravanMaxHp) return;
+      state.gold -= 25;
+      state.caravanHp = Math.min(state.caravanMaxHp, state.caravanHp + 25);
+      SFX.play('upgrade');
+      spawnParticles(gridToWorld(0, 2), 0x38c9b8, 10, 1.0);
+      showToast('镖车已修复 +25 耐久');
+      renderUI();
+    });
+    document.getElementById('btn-speed').addEventListener('click', e => {
+      state.speedMult = state.speedMult === 1 ? 2 : 1;
+      e.currentTarget.textContent = `${state.speedMult}x`;
+    });
+    document.getElementById('btn-cam').addEventListener('click', () => {
+      cameraYaw = -0.56; cameraPitch = 0.64; cameraDist = 17.6;
+    });
+    document.getElementById('btn-mute').addEventListener('click', e => {
+      SFX.muted = !SFX.muted;
+      e.currentTarget.textContent = SFX.muted ? '音:关' : '音:开';
+    });
+    document.getElementById('btn-shaman-stance').addEventListener('click', () => {
+      const sh = state.heroes.find(h => h.id === 'shaman');
+      if (!sh) return;
+      sh.stance = sh.stance === 'elder' ? 'warlock' : 'elder';
+      refreshHeroVisualGear(sh);
+      SFX.play('magic');
+      showToast(sh.stance === 'elder' ? '萨满切换为「白须长老」：图腾脉冲治疗队友' : '萨满切换为「黑须战巫」：范围霜冻诅咒敌军');
+      renderUI();
+    });
+    const helpModal = document.getElementById('help-modal');
+    document.getElementById('btn-help').addEventListener('click', () => { helpModal.classList.remove('hidden'); helpModal.classList.add('flex'); });
+    document.getElementById('btn-close-help').addEventListener('click', () => { helpModal.classList.add('hidden'); helpModal.classList.remove('flex'); });
+    document.getElementById('btn-ok-help').addEventListener('click', () => { helpModal.classList.add('hidden'); helpModal.classList.remove('flex'); });
+
+    // =========================================================================
+    // 8. MAIN RENDER & ANIMATION LOOP
+    // =========================================================================
+    let lastTime = 0, animFrameId = null;
+
+    function animate(now) {
+      animFrameId = requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+      lastTime = now;
+      const dt = rawDt * (state.phase === 'battle' ? state.speedMult : 1);
+
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - rawDt * 2.8);
+      updateCameraTransform();
+
+      if (state.phase === 'battle') {
+        updateBattle(dt);
+        updateHudNumbers();
+      }
+
+      const t = now * 0.003;
+
+      // Ambient diorama life: campfire flicker, dust motes, banner sway, oasis ripple
+      if (campfireLight) {
+        campfireLight.intensity = 1.0 + Math.sin(t * 9.5) * 0.18 + Math.sin(t * 17) * 0.08;
+      }
+      if (caravanBanner) {
+        caravanBanner.rotation.y = Math.sin(t * 2.8) * 0.14;
+      }
+      if (oasisRipple) {
+        const s = 0.65 + ((t * 0.25) % 1) * 1.1;
+        oasisRipple.scale.setScalar(s);
+        oasisRipple.material.opacity = Math.max(0, 0.45 * (1 - ((t * 0.25) % 1)));
+      }
+      if (dustMotes) {
+        dustMotes.rotation.y += rawDt * 0.025;
+        dustMotes.position.y = Math.sin(t * 0.5) * 0.15;
+      }
+
+      spawnBeacons.forEach((b, i) => {
+        b.visible = state.phase === 'prep';
+        b.position.y = 0.72 + Math.sin(t * 2 + i) * 0.14;
+        b.rotation.y += rawDt * 2;
+      });
+      if (caravanGroup && caravanGroup.userData.gem) {
+        caravanGroup.userData.gem.rotation.y += rawDt * 1.6;
+        caravanGroup.userData.gem.position.y = 2.4 + Math.sin(t * 1.5) * 0.1;
+      }
+
+      // Selection ring + Live Diegetic Attack Range Preview
+      const selHero = state.heroes.find(h => h.id === state.selectedHeroId);
+      if (selHero && selHero.alive) {
+        const st = computeHeroStats(selHero);
+        selectRingMesh.visible = true;
+        selectRingMesh.position.set(selHero.pos.x, selHero.pos.y + 0.09, selHero.pos.z);
+        selectRingMesh.rotation.z = t * 0.8;
+
+        rangeRingMesh.visible = true;
+        rangeRingMesh.position.set(selHero.pos.x, selHero.pos.y + 0.07, selHero.pos.z);
+        rangeRingMesh.scale.setScalar(st.range);
+        rangeRingMesh.material.color.setHex(st.isHigh ? 0xd9a85b : 0x56c4b8);
+      } else {
+        selectRingMesh.visible = false;
+        rangeRingMesh.visible = false;
+      }
+
+      state.heroes.forEach(h => {
+        if (!h.alive) return;
+        const hopY = Math.abs(Math.sin(h.hopPhase)) * (state.phase === 'battle' ? 0.16 : 0.03);
+        h.mesh.position.set(h.pos.x, h.pos.y + hopY, h.pos.z);
+
+        const baseScale = 1 + (h.stars - 1) * 0.09;
+        if (h.popAnim > 0) {
+          h.popAnim = Math.max(0, h.popAnim - rawDt * 4.5);
+          const s = Math.sin(h.popAnim * Math.PI) * 0.24;
+          h.bodyGroup.scale.set(baseScale * (1 + s), baseScale * (1 - s * 0.5), baseScale * (1 + s));
+        } else {
+          h.bodyGroup.scale.setScalar(baseScale);
+        }
+
+        if (h.swingAnim > 0) {
+          h.swingAnim = Math.max(0, h.swingAnim - rawDt * 6.5);
+          h.weaponSocket.rotation.x = Math.sin(h.swingAnim * Math.PI) * 1.35;
+        } else {
+          h.weaponSocket.rotation.x = Math.sin(t + h.hopPhase) * 0.06;
+        }
+
+        const ratio = Math.max(0.001, h.hp / h.maxHp);
+        h.hpFill.scale.x = ratio;
+        h.hpBg.lookAt(camera.position);
+      });
+
+      state.enemies.forEach(e => {
+        const hopY = Math.abs(Math.sin(e.hopPhase)) * 0.18;
+        e.mesh.position.set(e.pos.x, e.pos.y + hopY, e.pos.z);
+        if (e.hitFlash > 0) {
+          e.hitFlash -= rawDt;
+          e.bodyGroup.scale.y = (e.type === 'boss' ? 1.58 : 1.0) * 0.82;
+        } else {
+          const s = e.type === 'boss' ? 1.58 : e.type === 'brute' ? 1.22 : e.type === 'archer' ? 0.90 : 0.94;
+          e.bodyGroup.scale.setScalar(s);
+        }
+        e.hpFill.scale.x = Math.max(0.001, e.hp / e.maxHp);
+        e.hpBg.lookAt(camera.position);
+      });
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= rawDt;
+        p.vel.y -= 9.5 * rawDt;
+        p.mesh.position.addScaledVector(p.vel, rawDt);
+        p.mesh.rotation.x += rawDt * 5;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life * 2));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      for (let i = slashArcs.length - 1; i >= 0; i--) {
+        const s = slashArcs[i];
+        s.life -= rawDt;
+        s.mesh.material.opacity = Math.max(0, (s.life / s.maxLife) * 0.82);
+        s.mesh.scale.setScalar(1 + (1 - s.life / s.maxLife) * 0.25);
+        if (s.life <= 0) {
+          scene.remove(s.mesh);
+          slashArcs.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.onload = () => {
+      initThree();
+      initRun();
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

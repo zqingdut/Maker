@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Maker 作品同提示词重制对比实验室</title>
+<style>
+  :root {
+    --bg: #111214;
+    --surface: #18191d;
+    --surface-2: #202227;
+    --border: rgba(245, 242, 235, 0.11);
+    --text: #f5f2eb;
+    --muted: #a8a29e;
+    --accent: #facc15;
+    --accent-2: #a3e635;
+    --danger: #ef4444;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+    overflow-x: hidden;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background-image: radial-gradient(rgba(245,242,235,0.045) 1px, transparent 1px);
+    background-size: 26px 26px;
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 18px;
+    background: rgba(17, 18, 20, 0.94);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    backdrop-filter: blur(10px);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.55);
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tab-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .tab-btn:hover { color: var(--text); border-color: rgba(245,242,235,0.28); }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #111214;
+    border-color: var(--accent);
+  }
+  .mode-group {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .mode-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .mode-btn.active {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  /* Prompt Strip */
+  .prompt-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .prompt-tag {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #111214;
+    background: var(--accent-2);
+    padding: 3px 9px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }
+  .prompt-text {
+    flex: 1;
+    min-width: 220px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #e7e5e4;
+  }
+  .action-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+  }
+  .action-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Main Split Stage */
+  .stage-wrap {
+    flex: 1;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    min-height: 600px;
+  }
+  .stage-wrap.mode-before { grid-template-columns: 1fr; }
+  .stage-wrap.mode-before .pane-after { display: none; }
+  .stage-wrap.mode-after { grid-template-columns: 1fr; }
+  .stage-wrap.mode-after .pane-before { display: none; }
+
+  @media (max-width: 960px) {
+    .stage-wrap { grid-template-columns: 1fr; }
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    min-height: 560px;
+  }
+  .pane-after {
+    border-color: rgba(250, 204, 21, 0.35);
+  }
+  .pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .pane-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+  .badge-before { background: rgba(168,162,158,0.18); color: #d6d3d1; }
+  .badge-after { background: rgba(250,204,21,0.18); color: var(--accent); }
+  .pane-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .frame-box {
+    position: relative;
+    flex: 1;
+    min-height: 500px;
+    background: #0b0c0e;
+  }
+  .frame-box iframe {
+    width: 100%;
+    height: 100%;
+    min-height: 500px;
+    border: none;
+    display: block;
+    background: #0b0c0e;
+  }
+
+  /* Bottom Diff Strip */
+  .diff-bar {
+    padding: 10px 18px 14px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 780px) {
+    .diff-bar { grid-template-columns: 1fr; }
+  }
+  .diff-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .diff-label {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 700;
+    margin-bottom: 4px;
+    letter-spacing: 0.04em;
+  }
+  .diff-val {
+    font-size: 12.5px;
+    color: #d6d3d1;
+    line-height: 1.45;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--accent);
+    color: #111214;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span>MAKER · 同提示词重制对比实验室</span>
+  </div>
+  <nav class="tabs" id="case-tabs">
+    <button class="tab-btn active" data-case="guzi">01 · 流光谷盒</button>
+    <button class="tab-btn" data-case="roadrash">02 · 暴力摩托 95</button>
+    <button class="tab-btn" data-case="emerald">03 · 苍翠瀑谷</button>
+  </nav>
+  <div class="mode-group" id="mode-group">
+    <button class="mode-btn active" data-mode="split">分屏对比</button>
+    <button class="mode-btn" data-mode="before">仅原版</button>
+    <button class="mode-btn" data-mode="after">仅重制版</button>
+  </div>
+</header>
+
+<section class="prompt-bar">
+  <span class="prompt-tag">统一测试 Prompt</span>
+  <div class="prompt-text" id="prompt-display"></div>
+  <button class="action-btn" id="btn-copy-prompt">复制 Prompt</button>
+</section>
+
+<main class="stage-wrap" id="stage-wrap">
+  <section class="pane pane-before">
+    <div class="pane-head">
+      <div class="pane-title">
+        <span class="badge badge-before">BEFORE · 线上历史原版</span>
+        <span id="before-name">流光谷盒</span>
+      </div>
+      <div class="pane-actions">
+        <button class="action-btn" id="btn-reload-before">刷新原版</button>
+        <a class="action-btn" id="link-open-before" href="https://bestpfp.com/sites/atelier_guzi/" target="_blank" rel="noopener">新窗口打开 ↗</a>
+      </div>
+    </div>
+    <div class="frame-box">
+      <iframe id="before-frame" title="线上原版作品" allow="autoplay; fullscreen"></iframe>
+    </div>
+  </section>
+
+  <section class="pane pane-after">
+    <div class="pane-head">
+      <div class="pane-title">
+        <span class="badge badge-after">AFTER · 同提示词新版重制</span>
+        <span id="after-name">流光谷盒 · 重制版</span>
+      </div>
+      <div class="pane-actions">
+        <button class="action-btn" id="btn-reload-after">重开重制版</button>
+      </div>
+    </div>
+    <div class="frame-box">
+      <iframe id="after-frame" title="同提示词重制版" allow="autoplay; fullscreen"></iframe>
+    </div>
+  </section>
+</main>
+
+<section class="diff-bar" id="diff-bar">
+  <div class="diff-card">
+    <div class="diff-label">视觉与材质对比</div>
+    <div class="diff-val" id="diff-visual"></div>
+  </div>
+  <div class="diff-card">
+    <div class="diff-label">物理与打击感升级</div>
+    <div class="diff-val" id="diff-physics"></div>
+  </div>
+  <div class="diff-card">
+    <div class="diff-label">操作与交互检验</div>
+    <div class="diff-val" id="diff-controls"></div>
+  </div>
+</section>
+
+<div class="toast" id="toast">已复制统一 Prompt</div>
+
+<!-- ==================== REMAKE 01: 流光谷盒 ATELIER GUZI ==================== -->
+<textarea id="tpl-guzi" style="display:none">
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>流光谷盒 · 重制版</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0e0f12;color:#f5f2eb;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:10}
+  .pill{pointer-events:auto;background:rgba(20,21,24,0.82);border:1px solid rgba(245,242,235,0.14);backdrop-filter:blur(8px);padding:6px 12px;border-radius:999px;font-size:12px;display:flex;align-items:center;gap:8px}
+  .rarity{font-weight:800;padding:2px 7px;border-radius:5px;font-size:11px;background:#facc15;color:#111}
+  .controls{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:10}
+  button{border:1px solid rgba(245,242,235,0.18);background:rgba(24,25,29,0.9);color:#f5f2eb;padding:9px 15px;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;transition:transform .12s,border-color .15s}
+  button:active{transform:scale(0.95)}
+  button.primary{background:#facc15;color:#111214;border-color:#facc15}
+  .hint{position:fixed;bottom:58px;left:50%;transform:translateX(-50%);font-size:11.5px;color:#a8a29e;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="pill"><span class="rarity" id="rarity-badge">SP 典藏</span><span id="edition-name">琥珀金砂 · #0427</span></div>
+  <div class="pill"><button id="btn-mute" style="padding:3px 9px;font-size:11px;border:none;background:transparent">🔊 音效开</button></div>
+</div>
+<canvas id="c"></canvas>
+<div class="hint">拖动或晃动鼠标体验 12mm 亚克力 3D 视差、流沙重力与全息镭射票</div>
+<div class="controls">
+  <button class="primary" id="btn-tear">✦ 撕开盲袋抽新谷</button>
+  <button id="btn-shake">↻ 晃动流沙</button>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+let audioCtx = null, muted = false;
+
+function ensureAudio() {
+  if (muted) return null;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function playAcrylicClink() {
+  const ac = ensureAudio(); if (!ac) return;
+  const now = ac.currentTime;
+  [1480, 2920, 4120].forEach((f, i) => {
+    const osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = i === 0 ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(f, now);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.96, now + 0.14);
+    g.gain.setValueAtTime(0.08 / (i + 1), now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.17);
+  });
+}
+function playFoilTear() {
+  const ac = ensureAudio(); if (!ac) return;
+  const len = Math.floor(ac.sampleRate * 0.28);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const env = Math.sin((i / len) * Math.PI);
+    d[i] = (Math.random() * 2 - 1) * env * 0.25;
+  }
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const bp = ac.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.value = 3400; bp.Q.value = 1.4;
+  src.connect(bp); bp.connect(ac.destination);
+  src.start();
+  setTimeout(playAcrylicClink, 140);
+}
+function playSandShimmer() {
+  const ac = ensureAudio(); if (!ac) return;
+  const len = Math.floor(ac.sampleRate * 0.16);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) * 0.08;
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5200;
+  src.connect(hp); hp.connect(ac.destination); src.start();
+}
+
+const EDITIONS = [
+  { rarity: 'SP 典藏', name: '琥珀金砂', c1: '#f59e0b', c2: '#fef08a', bg: '#1e1912', foil: '#fbbf24' },
+  { rarity: 'SSR 幻彩', name: '翡翠松影', c1: '#10b981', c2: '#a7f3d0', bg: '#101d19', foil: '#34d399' },
+  { rarity: 'SP 限编', name: '赤陶熔金', c1: '#ef4444', c2: '#fed7aa', bg: '#1f1311', foil: '#fb923c' },
+  { rarity: 'SR 极光', name: '冰川钛蓝', c1: '#38bdf8', c2: '#e0f2fe', bg: '#101923', foil: '#7dd3fc' },
+];
+let edIdx = 0, serial = 427;
+let tiltX = 0.12, tiltY = -0.08, targetX = 0.12, targetY = -0.08;
+let tearProg = 1, tearFlash = 0;
+
+// Quicksand particles inside acrylic brick normalized coords [-1..1]
+const SAND_COUNT = 220;
+const sand = [];
+function initSand(burst = false) {
+  sand.length = 0;
+  for (let i = 0; i < SAND_COUNT; i++) {
+    sand.push({
+      x: (Math.random() * 1.8 - 0.9),
+      y: burst ? (Math.random() * 1.8 - 0.9) : (0.3 + Math.random() * 0.65),
+      vx: burst ? (Math.random() - 0.5) * 0.09 : 0,
+      vy: burst ? (Math.random() - 0.5) * 0.09 : 0,
+      r: 1.4 + Math.random() * 2.8,
+      spark: Math.random(),
+      layer: Math.random()
+    });
+  }
+}
+initSand(false);
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+function setPointer(clientX, clientY) {
+  const nx = (clientX / W) * 2 - 1;
+  const ny = (clientY / H) * 2 - 1;
+  targetX = Math.max(-1, Math.min(1, nx)) * 0.75;
+  targetY = Math.max(-1, Math.min(1, ny)) * 0.75;
+}
+canvas.addEventListener('pointermove', e => setPointer(e.clientX, e.clientY));
+canvas.addEventListener('pointerdown', e => {
+  setPointer(e.clientX, e.clientY);
+  playAcrylicClink();
+  sand.forEach(p => { p.vx += (Math.random() - 0.5) * 0.06; p.vy -= 0.04 + Math.random() * 0.05; });
+});
+
+document.getElementById('btn-shake').addEventListener('click', () => {
+  playSandShimmer();
+  sand.forEach(p => { p.vx += (Math.random() - 0.5) * 0.14; p.vy -= 0.08 + Math.random() * 0.09; });
+});
+document.getElementById('btn-tear').addEventListener('click', () => {
+  edIdx = (edIdx + 1) % EDITIONS.length;
+  serial = 100 + Math.floor(Math.random() * 899);
+  const ed = EDITIONS[edIdx];
+  document.getElementById('rarity-badge').textContent = ed.rarity;
+  document.getElementById('rarity-badge').style.background = ed.c1;
+  document.getElementById('edition-name').textContent = `${ed.name} · #0${serial}`;
+  tearProg = 0; tearFlash = 1;
+  initSand(true);
+  playFoilTear();
+});
+document.getElementById('btn-mute').addEventListener('click', (e) => {
+  muted = !muted;
+  e.target.textContent = muted ? '🔇 音效关' : '🔊 音效开';
+});
+
+function roundRectPath(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+function drawFrame(t) {
+  tiltX += (targetX - tiltX) * 0.09;
+  tiltY += (targetY - tiltY) * 0.09;
+  if (tearProg < 1) tearProg = Math.min(1, tearProg + 0.045);
+  if (tearFlash > 0) tearFlash = Math.max(0, tearFlash - 0.05);
+
+  const ed = EDITIONS[edIdx];
+  // Velvet dark exhibition desk
+  const bg = ctx.createRadialGradient(W * 0.5 + tiltX * 60, H * 0.42 + tiltY * 40, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+  bg.addColorStop(0, '#232220');
+  bg.addColorStop(0.55, '#131417');
+  bg.addColorStop(1, '#090a0c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Layout sizes
+  const compact = W < 540;
+  const brickW = compact ? Math.min(180, W * 0.42) : Math.min(220, W * 0.34);
+  const brickH = brickW * 1.38;
+  const tickW = compact ? Math.min(145, W * 0.34) : Math.min(176, W * 0.27);
+  const tickH = brickH * 0.94;
+  const cx1 = W * (compact ? 0.31 : 0.34) + tiltX * 12;
+  const cy1 = H * 0.49 + tiltY * 10;
+  const cx2 = W * (compact ? 0.72 : 0.69) + tiltX * 18;
+  const cy2 = H * 0.50 + tiltY * 14;
+
+  // Update quicksand physics
+  const gx = tiltX * 0.0055;
+  const gy = 0.0038 + tiltY * 0.0045;
+  for (const p of sand) {
+    p.vx = (p.vx + gx) * 0.965;
+    p.vy = (p.vy + gy) * 0.965;
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < -0.92) { p.x = -0.92; p.vx *= -0.35; }
+    if (p.x > 0.92) { p.x = 0.92; p.vx *= -0.35; }
+    if (p.y < -0.92) { p.y = -0.92; p.vy *= -0.35; }
+    if (p.y > 0.92) { p.y = 0.92; p.vy *= -0.3; }
+  }
+
+  // ===== 1. 12mm THICK ACRYLIC QUICKSAND BRICK =====
+  ctx.save();
+  ctx.translate(cx1, cy1);
+  const scalePop = 0.86 + 0.14 * Math.sin(tearProg * Math.PI * 0.5);
+  ctx.scale(scalePop, scalePop);
+  const depthX = -tiltX * 18;
+  const depthY = -tiltY * 18;
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.filter = 'blur(18px)';
+  roundRectPath(-brickW/2 + depthX*1.3, -brickH/2 + 24 + depthY*1.2, brickW, brickH, 18);
+  ctx.fill();
+  ctx.filter = 'none';
+
+  // 12mm Acrylic thickness extrusion layers (refraction edge)
+  for (let i = 10; i >= 1; i--) {
+    const f = i / 10;
+    roundRectPath(-brickW/2 + depthX * f, -brickH/2 + depthY * f, brickW, brickH, 18);
+    ctx.fillStyle = i === 10 ? ed.bg : `rgba(255,255,255,${0.035 + (1 - f) * 0.03})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${0.08 + f * 0.09})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Inner chamber clip
+  ctx.save();
+  roundRectPath(-brickW/2 + 8, -brickH/2 + 8, brickW - 16, brickH - 16, 12);
+  ctx.clip();
+  const chamberGrad = ctx.createLinearGradient(-brickW/2, -brickH/2, brickW/2, brickH/2);
+  chamberGrad.addColorStop(0, ed.bg);
+  chamberGrad.addColorStop(1, '#090a0d');
+  ctx.fillStyle = chamberGrad;
+  ctx.fillRect(-brickW/2, -brickH/2, brickW, brickH);
+
+  // Backplate metallic emblem
+  ctx.strokeStyle = ed.c1 + '55';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(depthX * 0.35, depthY * 0.35 - 12, brickW * 0.27, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = ed.c2 + 'cc';
+  ctx.font = '800 34px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('M', depthX * 0.35, depthY * 0.35);
+  ctx.font = '700 10px monospace';
+  ctx.fillStyle = 'rgba(245,242,235,0.65)';
+  ctx.fillText(`ATELIER GUZI · #0${serial}`, depthX * 0.3, brickH * 0.36 + depthY * 0.3);
+
+  // Liquid meniscus line
+  const menY = -brickH * 0.28 + Math.sin(t * 0.002 + tiltX * 4) * 4;
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath();
+  ctx.moveTo(-brickW/2, menY - tiltX * 14);
+  ctx.quadraticCurveTo(0, menY + 6, brickW/2, menY + tiltX * 14);
+  ctx.stroke();
+
+  // Quicksand gold-foil particles
+  for (const p of sand) {
+    const px = p.x * (brickW * 0.44) + depthX * p.layer * 0.4;
+    const py = p.y * (brickH * 0.44) + depthY * p.layer * 0.4;
+    const shimmer = 0.45 + 0.55 * Math.sin(t * 0.006 + p.spark * 20 + tiltX * 6);
+    ctx.fillStyle = p.spark > 0.65 ? `rgba(255,255,255,${shimmer})` : ed.foil;
+    ctx.globalAlpha = 0.55 + shimmer * 0.45;
+    ctx.beginPath();
+    ctx.arc(px, py, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Front glass specular sweep
+  const sheen = ctx.createLinearGradient(-brickW/2 + tiltX * 90, -brickH/2, brickW/2 + tiltX * 90, brickH/2);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.45, 'rgba(255,255,255,0.24)');
+  sheen.addColorStop(0.55, 'rgba(255,255,255,0.03)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(-brickW/2, -brickH/2, brickW, brickH);
+  ctx.restore();
+
+  // Crisp bevel rim
+  roundRectPath(-brickW/2, -brickH/2, brickW, brickH, 18);
+  ctx.strokeStyle = 'rgba(255,255,255,0.36)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // ===== 2. HOLOGRAPHIC LASER TICKET =====
+  ctx.save();
+  ctx.translate(cx2, cy2);
+  ctx.rotate(0.06 + tiltX * 0.08);
+  ctx.scale(scalePop, scalePop);
+
+  // Ticket shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.48)';
+  ctx.filter = 'blur(14px)';
+  roundRectPath(-tickW/2 + 8, -tickH/2 + 18, tickW, tickH, 12);
+  ctx.fill();
+  ctx.filter = 'none';
+
+  // Ticket body
+  roundRectPath(-tickW/2, -tickH/2, tickW, tickH, 12);
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = '#141518';
+  ctx.fillRect(-tickW/2, -tickH/2, tickW, tickH);
+
+  // Angle-dependent diffraction holographic band
+  const holoAngle = (tiltX * 140 + tiltY * 80);
+  const holo = ctx.createLinearGradient(-tickW + holoAngle, -tickH/2, tickW + holoAngle, tickH/2);
+  holo.addColorStop(0.0, 'rgba(250,204,21,0.08)');
+  holo.addColorStop(0.28, 'rgba(56,189,248,0.35)');
+  holo.addColorStop(0.48, 'rgba(163,230,53,0.42)');
+  holo.addColorStop(0.68, 'rgba(251,146,60,0.38)');
+  holo.addColorStop(1.0, 'rgba(250,204,21,0.08)');
+  ctx.fillStyle = holo;
+  ctx.fillRect(-tickW/2, -tickH/2, tickW, tickH);
+
+  // Ticket typography & stub line
+  ctx.strokeStyle = 'rgba(245,242,235,0.28)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(-tickW/2 + 10, tickH * 0.24);
+  ctx.lineTo(tickW/2 - 10, tickH * 0.24);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = '#f5f2eb';
+  ctx.textAlign = 'left';
+  ctx.font = '800 13px monospace';
+  ctx.fillText('LASER TICKET', -tickW/2 + 14, -tickH/2 + 28);
+  ctx.fillStyle = ed.c2;
+  ctx.font = '800 22px sans-serif';
+  ctx.fillText(ed.name, -tickW/2 + 14, -10);
+  ctx.fillStyle = 'rgba(245,242,235,0.75)';
+  ctx.font = '600 11px monospace';
+  ctx.fillText(`GRADE: ${ed.rarity}`, -tickW/2 + 14, 14);
+  ctx.fillText(`NO. 2026-0${serial}`, -tickW/2 + 14, tickH * 0.38);
+
+  // Barcode stub
+  for (let bx = -tickW/2 + 14; bx < tickW/2 - 14; bx += 5) {
+    ctx.fillStyle = 'rgba(245,242,235,0.55)';
+    ctx.fillRect(bx, tickH * 0.42 - 22, (Math.abs(Math.sin(bx)) > 0.5 ? 3 : 1.5), 16);
+  }
+  ctx.restore();
+
+  roundRectPath(-tickW/2, -tickH/2, tickW, tickH, 12);
+  ctx.strokeStyle = ed.c1 + 'aa';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // Foil tear flash
+  if (tearFlash > 0) {
+    ctx.fillStyle = `rgba(255,250,235,${tearFlash * 0.45})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  requestAnimationFrame(drawFrame);
+}
+window.onload = () => requestAnimationFrame(drawFrame);
+</script>
+</body>
+</html>
+</textarea>
+
+<!-- ==================== REMAKE 02: 暴力摩托 95 ROAD RASH ==================== -->
+<textarea id="tpl-roadrash" style="display:none">
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>暴力摩托 95 · 重制版</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none}
+  html,body{width:100%;height:100%;overflow:hidden;background:#121010;color:#f5f2eb;font-family:monospace,sans-serif}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-size:12px;font-weight:800}
+  .box{background:rgba(17,18,20,0.82);border:1px solid rgba(250,204,21,0.35);padding:6px 10px;border-radius:8px;pointer-events:auto}
+  .touch{position:fixed;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+  .tgrp{display:flex;gap:8px;pointer-events:auto}
+  .tbtn{width:54px;height:44px;border-radius:10px;border:1px solid rgba(245,242,235,0.22);background:rgba(20,21,24,0.85);color:#f5f2eb;font-weight:800;font-size:13px;cursor:pointer}
+  .tbtn.atk{width:76px;background:#ef4444;border-color:#ef4444}
+  .tbtn.nit{width:68px;background:#facc15;color:#111;border-color:#facc15}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="box">SPEED <span id="spd">0</span> KM/H · KO <span id="ko" style="color:#facc15">0</span></div>
+  <div class="box" style="display:flex;gap:10px;align-items:center">
+    <span>NITRO <span id="nit">100</span>%</span>
+    <button id="btn-mute" style="background:none;border:none;color:#f5f2eb;cursor:pointer;font-size:12px">🔊</button>
+  </div>
+</div>
+<canvas id="c"></canvas>
+<div class="touch">
+  <div class="tgrp">
+    <button class="tbtn" id="tl">◀</button>
+    <button class="tbtn" id="tr">▶</button>
+  </div>
+  <div class="tgrp">
+    <button class="tbtn nit" id="tn">氮气</button>
+    <button class="tbtn atk" id="ta">挥棍!</button>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+let ac = null, muted = false;
+function sfx(type) {
+  if (muted) return;
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state === 'suspended') ac.resume();
+  const now = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  if (type === 'hit') {
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(190, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+    g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+  } else if (type === 'swing') {
+    o.type = 'triangle'; o.frequency.setValueAtTime(420, now); o.frequency.exponentialRampToValueAtTime(140, now + 0.08);
+    g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+  } else {
+    o.type = 'square'; o.frequency.setValueAtTime(95, now); o.frequency.exponentialRampToValueAtTime(180, now + 0.12);
+    g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+  }
+  o.connect(g); g.connect(ac.destination); o.start(now); o.stop(now + 0.16);
+}
+document.getElementById('btn-mute').onclick = e => { muted = !muted; e.target.textContent = muted ? '🔇' : '🔊'; };
+
+const keys = { l: false, r: false, n: false };
+let attackTimer = 0, attackCd = 0, hitStop = 0, shake = 0;
+let playerX = 0, speed = 130, nitro = 100, dist = 0, koCount = 0;
+const sparks = [], popups = [];
+const rivals = [
+  { z: 32, x: -0.45, spd: 112, color: '#ef4444', alive: true, flyVx: 0, flyVy: 0, rot: 0 },
+  { z: 65, x: 0.48, spd: 118, color: '#22c55e', alive: true, flyVx: 0, flyVy: 0, rot: 0 },
+  { z: 98, x: -0.15, spd: 125, color: '#38bdf8', alive: true, flyVx: 0, flyVy: 0, rot: 0 },
+];
+
+function triggerAttack() {
+  if (attackCd > 0) return;
+  attackTimer = 14; attackCd = 20;
+  sfx('swing');
+  for (const r of rivals) {
+    if (r.alive && r.z > 4 && r.z < 16 && Math.abs(r.x - playerX) < 0.45) {
+      r.alive = false;
+      r.flyVx = (r.x >= playerX ? 1 : -1) * 14;
+      r.flyVy = -11;
+      koCount++;
+      hitStop = 4;
+      shake = 12;
+      nitro = Math.min(100, nitro + 25);
+      sfx('hit');
+      for (let i = 0; i < 18; i++) {
+        sparks.push({ x: W * 0.5 + (r.x - playerX) * 180, y: H * 0.72, vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.8) * 12, life: 22, c: i % 2 ? '#facc15' : '#ffffff' });
+      }
+      popups.push({ x: W * 0.5, y: H * 0.58, txt: '+KO! 击飞', life: 36 });
+    }
+  }
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = true;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ShiftLeft') { keys.n = true; sfx('nitro'); }
+  if (e.code === 'Space' || e.code === 'KeyK' || e.code === 'KeyJ') triggerAttack();
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = false;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ShiftLeft') keys.n = false;
+});
+function bindHold(id, prop) {
+  const el = document.getElementById(id);
+  el.onpointerdown = () => keys[prop] = true;
+  el.onpointerup = el.onpointerleave = () => keys[prop] = false;
+}
+bindHold('tl', 'l'); bindHold('tr', 'r'); bindHold('tn', 'n');
+document.getElementById('ta').onpointerdown = triggerAttack;
+
+function loop() {
+  if (hitStop > 0) { hitStop--; requestAnimationFrame(loop); return; }
+  const boosting = keys.n && nitro > 2;
+  const targetSpd = boosting ? 245 : 168;
+  speed += (targetSpd - speed) * 0.06;
+  if (boosting) nitro = Math.max(0, nitro - 0.55);
+  else nitro = Math.min(100, nitro + 0.16);
+  dist += speed * 0.015;
+
+  const curve = Math.sin(dist * 0.012) * 1.4;
+  if (keys.l) playerX -= 0.036;
+  if (keys.r) playerX += 0.036;
+  playerX -= curve * 0.0045;
+  playerX = Math.max(-1.05, Math.min(1.05, playerX));
+
+  if (attackTimer > 0) attackTimer--;
+  if (attackCd > 0) attackCd--;
+  if (shake > 0) shake *= 0.82;
+
+  for (const r of rivals) {
+    if (r.alive) {
+      r.z -= (speed - r.spd) * 0.016;
+      r.x += Math.sin(dist * 0.04 + r.spd) * 0.008;
+      if (r.z < -4 || r.z > 120) {
+        r.z = 85 + Math.random() * 45;
+        r.x = (Math.random() * 1.2 - 0.6);
+      }
+    } else {
+      r.x += r.flyVx * 0.025;
+      r.z += 0.6;
+      r.rot += 0.28;
+      if (r.z > 75) {
+        r.alive = true; r.rot = 0; r.z = 95 + Math.random() * 35; r.x = (Math.random() * 1.2 - 0.6);
+      }
+    }
+  }
+
+  ctx.save();
+  if (shake > 0.5) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+  // Coastal Sunset Sky (Zero Purple!)
+  const horizon = H * 0.44;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#18181b');
+  sky.addColorStop(0.55, '#7c2d12');
+  sky.addColorStop(1, '#f59e0b');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, horizon);
+
+  // Retro Sun
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(W * 0.5 - curve * 40, horizon - 26, 46, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pseudo-3D Road Strips
+  const strips = 95;
+  for (let i = 0; i < strips; i++) {
+    const p1 = i / strips, p2 = (i + 1) / strips;
+    const y1 = horizon + Math.pow(p1, 1.85) * (H - horizon);
+    const y2 = horizon + Math.pow(p2, 1.85) * (H - horizon);
+    const segZ = Math.floor(dist * 0.6 + (1 - p1) * 28);
+    const alt = segZ % 2 === 0;
+
+    // Ground shoulder
+    ctx.fillStyle = alt ? '#27241d' : '#1f1c16';
+    ctx.fillRect(0, y1, W, y2 - y1 + 1);
+
+    const roadW = (0.08 + Math.pow(p1, 1.45) * 0.88) * W;
+    const cx = W * 0.5 + curve * Math.pow(1 - p1, 2) * W * 0.28 - playerX * Math.pow(p1, 1.4) * W * 0.26;
+
+    // Curbs
+    ctx.fillStyle = alt ? '#ef4444' : '#f5f2eb';
+    ctx.fillRect(cx - roadW * 0.56, y1, roadW * 1.12, y2 - y1 + 1);
+
+    // Asphalt
+    ctx.fillStyle = alt ? '#27272a' : '#202024';
+    ctx.fillRect(cx - roadW * 0.5, y1, roadW, y2 - y1 + 1);
+
+    // Center dashed line
+    if (alt) {
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(cx - roadW * 0.018, y1, roadW * 0.036, y2 - y1 + 1);
+    }
+  }
+
+  // Draw Rivals sorted far to near
+  const sorted = [...rivals].sort((a, b) => b.z - a.z);
+  for (const r of sorted) {
+    if (r.z < 2 || r.z > 95) continue;
+    const t = 1 - r.z / 95;
+    const py = horizon + Math.pow(t, 2.1) * (H - horizon) * 0.92;
+    const scale = 0.25 + Math.pow(t, 1.7) * 1.35;
+    const px = W * 0.5 + (r.x - playerX) * scale * W * 0.36 + curve * Math.pow(1 - t, 2) * W * 0.22;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(r.rot);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#09090b'; ctx.fillRect(-10, -2, 20, 26); // tire
+    ctx.fillStyle = r.color; ctx.fillRect(-16, -24, 32, 24); // bike body
+    ctx.fillStyle = '#f5f2eb'; ctx.beginPath(); ctx.arc(0, -34, 10, 0, Math.PI * 2); ctx.fill(); // helmet
+    ctx.restore();
+  }
+
+  // Player Bike
+  const bx = W * 0.5 + (keys.r ? 12 : keys.l ? -12 : 0);
+  const by = H * 0.82;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate((keys.r ? 0.14 : keys.l ? -0.14 : 0));
+  // Exhaust flame when boosting
+  if (boosting) {
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.moveTo(-8, 22); ctx.lineTo(8, 22); ctx.lineTo(0, 44 + Math.random() * 14); ctx.fill();
+  }
+  ctx.fillStyle = '#09090b'; ctx.fillRect(-14, -4, 28, 34);
+  ctx.fillStyle = '#facc15'; ctx.fillRect(-24, -32, 48, 32);
+  ctx.fillStyle = '#18181b'; ctx.fillRect(-16, -54, 32, 24);
+  ctx.fillStyle = '#f5f2eb'; ctx.beginPath(); ctx.arc(0, -64, 13, 0, Math.PI * 2); ctx.fill();
+  // Swing bat arc!
+  if (attackTimer > 0) {
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(14, -36, 48, -1.2, 0.9);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Speedlines when boosting
+  if (boosting) {
+    ctx.strokeStyle = 'rgba(250,204,21,0.32)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + dist * 0.2;
+      ctx.beginPath();
+      ctx.moveTo(W/2 + Math.cos(ang) * W * 0.28, H/2 + Math.sin(ang) * H * 0.28);
+      ctx.lineTo(W/2 + Math.cos(ang) * W * 0.65, H/2 + Math.sin(ang) * H * 0.65);
+      ctx.stroke();
+    }
+  }
+
+  // Sparks & Popups
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.x += s.vx; s.y += s.vy; s.vy += 0.45; s.life--;
+    ctx.fillStyle = s.c; ctx.fillRect(s.x, s.y, 4, 4);
+    if (s.life <= 0) sparks.splice(i, 1);
+  }
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const p = popups[i];
+    p.y -= 1.4; p.life--;
+    ctx.fillStyle = '#facc15'; ctx.font = '900 22px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(p.txt, p.x, p.y);
+    if (p.life <= 0) popups.splice(i, 1);
+  }
+  ctx.restore();
+
+  document.getElementById('spd').textContent = Math.round(speed);
+  document.getElementById('ko').textContent = koCount;
+  document.getElementById('nit').textContent = Math.round(nitro);
+  requestAnimationFrame(loop);
+}
+window.onload = () => requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+</textarea>
+
+<!-- ==================== REMAKE 03: 苍翠瀑谷 EMERALD CASCADE ==================== -->
+<textarea id="tpl-emerald" style="display:none">
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>苍翠瀑谷 · 重制版</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0d1412;color:#f5f2eb;font-family:monospace,sans-serif}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none;font-size:12px;font-weight:800}
+  .pill{background:rgba(13,20,18,0.85);border:1px solid rgba(52,211,153,0.35);padding:6px 10px;border-radius:8px;pointer-events:auto}
+  .touch{position:fixed;bottom:12px;left:12px;right:12px;display:flex;justify-content:space-between;pointer-events:none}
+  .tgrp{display:flex;gap:8px;pointer-events:auto}
+  .tbtn{min-width:48px;height:42px;padding:0 10px;border-radius:10px;border:1px solid rgba(245,242,235,0.22);background:rgba(16,24,21,0.88);color:#f5f2eb;font-weight:800;font-size:12px;cursor:pointer}
+  .tbtn.sl{background:#f59e0b;color:#111;border-color:#f59e0b}
+  .tbtn.jp{background:#10b981;color:#111;border-color:#10b981}
+</style>
+</head>
+<body>
+<div class="hud">
+  <div class="pill">齿轮 <span id="gears" style="color:#facc15">0</span> · COMBO <span id="combo" style="color:#34d399">0</span></div>
+  <div class="pill"><button id="btn-mute" style="background:none;border:none;color:#f5f2eb;cursor:pointer">🔊</button></div>
+</div>
+<canvas id="c"></canvas>
+<div class="touch">
+  <div class="tgrp">
+    <button class="tbtn" id="tl">◀</button>
+    <button class="tbtn" id="tr">▶</button>
+  </div>
+  <div class="tgrp">
+    <button class="tbtn" id="td">冲刺</button>
+    <button class="tbtn sl" id="ta">挥砍</button>
+    <button class="tbtn jp" id="tj">跳跃</button>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+let ac = null, muted = false;
+function sfx(freq, endF, dur, type='square', vol=0.1) {
+  if (muted) return;
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state === 'suspended') ac.resume();
+  const n = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, n); o.frequency.exponentialRampToValueAtTime(endF, n + dur);
+  g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(0.001, n + dur);
+  o.connect(g); g.connect(ac.destination); o.start(n); o.stop(n + dur + 0.02);
+}
+document.getElementById('btn-mute').onclick = e => { muted = !muted; e.target.textContent = muted ? '🔇' : '🔊'; };
+
+const keys = { l: false, r: false };
+const hero = { x: 110, y: 200, vx: 0, vy: 0, face: 1, grounded: false, coyote: 0, sx: 1, sy: 1, dash: 0, slash: 0 };
+let hitStop = 0, shake = 0, gearScore = 0, combo = 0, comboTimer = 0, tick = 0;
+const sparks = [], rings = [], trails = [];
+const enemies = [
+  { x: 320, y: 200, vx: -1.1, hp: 3, maxHp: 3, flash: 0, sx: 1, sy: 1 },
+  { x: 500, y: 120, vx: 1.0, hp: 3, maxHp: 3, flash: 0, sx: 1, sy: 1 },
+];
+
+function getPlatforms() {
+  const gy = H - 72;
+  return [
+    { x: 0, y: gy, w: W, h: 80 },
+    { x: W * 0.22, y: gy - 100, w: 140, h: 18 },
+    { x: W * 0.56, y: gy - 150, w: 150, h: 18 },
+  ];
+}
+
+function doJump() {
+  if (hero.grounded || hero.coyote > 0) {
+    hero.vy = -12.6; hero.grounded = false; hero.coyote = 0;
+    hero.sx = 0.78; hero.sy = 1.28; // Volume-preserving squash & stretch
+    sfx(260, 560, 0.11, 'square', 0.09);
+  }
+}
+function doDash() {
+  if (hero.dash > 0) return;
+  hero.dash = 10; hero.vx = hero.face * 13; hero.vy = 0;
+  hero.sx = 1.32; hero.sy = 0.76;
+  sfx(520, 180, 0.09, 'sawtooth', 0.09);
+}
+function doSlash() {
+  if (hero.slash > 0) return;
+  hero.slash = 12;
+  hero.sx = 1.22; hero.sy = 0.84;
+  sfx(480, 160, 0.08, 'triangle', 0.12);
+  const hx = hero.x + hero.face * 44, hy = hero.y - 16;
+  for (const e of enemies) {
+    if (Math.hypot(e.x - hx, e.y - hy) < 58) {
+      e.hp--; e.flash = 4; e.vx = hero.face * 7; e.sx = 1.35; e.sy = 0.72;
+      hitStop = 3; shake = 8; combo++; comboTimer = 140;
+      rings.push({ x: e.x, y: e.y - 12, r: 8, life: 16 });
+      for (let i = 0; i < 14; i++) {
+        sparks.push({ x: e.x, y: e.y - 12, vx: (Math.random() - 0.5) * 10 + hero.face * 3, vy: (Math.random() - 0.7) * 9, life: 18, c: i % 2 ? '#facc15' : '#34d399' });
+      }
+      sfx(180, 55, 0.12, 'sawtooth', 0.16);
+      if (e.hp <= 0) {
+        gearScore += 10;
+        e.hp = e.maxHp; e.x = Math.random() > 0.5 ? W - 60 : 60; e.y = H - 180;
+        sfx(620, 980, 0.14, 'square', 0.1);
+      }
+    }
+  }
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = true;
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') doJump();
+  if (e.code === 'KeyJ' || e.code === 'KeyZ') doSlash();
+  if (e.code === 'KeyK' || e.code === 'ShiftLeft') doDash();
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = false;
+});
+document.getElementById('tl').onpointerdown = () => keys.l = true;
+document.getElementById('tl').onpointerup = document.getElementById('tl').onpointerleave = () => keys.l = false;
+document.getElementById('tr').onpointerdown = () => keys.r = true;
+document.getElementById('tr').onpointerup = document.getElementById('tr').onpointerleave = () => keys.r = false;
+document.getElementById('tj').onpointerdown = doJump;
+document.getElementById('ta').onpointerdown = doSlash;
+document.getElementById('td').onpointerdown = doDash;
+
+function drawGear(cx, cy, r, teeth, ang, col) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a = (i / (teeth * 2)) * Math.PI * 2;
+    const rad = i % 2 === 0 ? r : r * 0.78;
+    ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0d1412'; ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function loop() {
+  tick++;
+  if (hitStop > 0) { hitStop--; requestAnimationFrame(loop); return; }
+  const plats = getPlatforms();
+  if (hero.dash > 0) {
+    hero.dash--;
+    trails.push({ x: hero.x, y: hero.y, life: 10 });
+  } else {
+    const acc = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+    if (acc !== 0) { hero.face = acc; hero.vx += acc * 1.1; }
+    hero.vx *= 0.82;
+    hero.vx = Math.max(-5.8, Math.min(5.8, hero.vx));
+    hero.vy += 0.62;
+  }
+  const prevY = hero.y;
+  hero.x = Math.max(20, Math.min(W - 20, hero.x + hero.vx));
+  hero.y += hero.vy;
+  const wasG = hero.grounded;
+  hero.grounded = false;
+  for (const p of plats) {
+    if (hero.x > p.x - 10 && hero.x < p.x + p.w + 10 && prevY <= p.y + 4 && hero.y >= p.y && hero.vy >= 0) {
+      hero.y = p.y; hero.vy = 0; hero.grounded = true; hero.coyote = 7;
+      if (!wasG) { hero.sx = 1.26; hero.sy = 0.78; }
+    }
+  }
+  if (!hero.grounded && hero.coyote > 0) hero.coyote--;
+  hero.sx += (1 - hero.sx) * 0.22; hero.sy += (1 - hero.sy) * 0.22;
+  if (hero.slash > 0) hero.slash--;
+  if (shake > 0) shake *= 0.82;
+  if (comboTimer > 0) { comboTimer--; if (comboTimer === 0) combo = 0; }
+
+  for (const e of enemies) {
+    e.x += e.vx;
+    e.y = Math.min(H - 72, e.y + 4);
+    if (e.x < 30 || e.x > W - 30) e.vx *= -1;
+    if (Math.abs(e.vx) > 1.4) e.vx *= 0.86;
+    if (e.flash > 0) e.flash--;
+    e.sx += (1 - e.sx) * 0.2; e.sy += (1 - e.sy) * 0.2;
+  }
+
+  ctx.save();
+  if (shake > 0.5) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  // Emerald cavern backdrop
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#0a1412'); bg.addColorStop(1, '#142620');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  // Parallax rotating bronze gears
+  drawGear(W * 0.2, H * 0.35, 58, 10, tick * 0.008, '#2c251b');
+  drawGear(W * 0.78, H * 0.28, 74, 12, -tick * 0.006, '#262018');
+
+  // Waterfall streams
+  ctx.fillStyle = 'rgba(52,211,153,0.14)';
+  ctx.fillRect(W * 0.42, 0, 44, H - 72);
+  ctx.fillStyle = 'rgba(167,243,208,0.22)';
+  for (let i = 0; i < 6; i++) {
+    const wy = ((tick * 4 + i * 90) % (H - 72));
+    ctx.fillRect(W * 0.42 + (i % 3) * 14, wy, 6, 26);
+  }
+
+  // Platforms
+  for (const p of plats) {
+    ctx.fillStyle = '#1e2b25'; ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = '#10b981'; ctx.fillRect(p.x, p.y, p.w, 5);
+  }
+
+  // Dash trails
+  for (let i = trails.length - 1; i >= 0; i--) {
+    const tr = trails[i]; tr.life--;
+    ctx.fillStyle = `rgba(52,211,153,${tr.life * 0.05})`;
+    ctx.fillRect(tr.x - 12, tr.y - 32, 24, 32);
+    if (tr.life <= 0) trails.splice(i, 1);
+  }
+
+  // Enemies
+  for (const e of enemies) {
+    ctx.save(); ctx.translate(e.x, e.y); ctx.scale(e.sx, e.sy);
+    ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#ef4444';
+    ctx.fillRect(-16, -28, 32, 28);
+    ctx.fillStyle = '#fef08a'; ctx.fillRect(-8, -20, 5, 5); ctx.fillRect(4, -20, 5, 5);
+    ctx.restore();
+  }
+
+  // Hero
+  ctx.save(); ctx.translate(hero.x, hero.y); ctx.scale(hero.sx, hero.sy);
+  ctx.fillStyle = '#f5f2eb'; ctx.fillRect(-12, -34, 24, 34);
+  ctx.fillStyle = '#f59e0b'; ctx.fillRect(-12, -20, 24, 8); // scarf/belt
+  ctx.fillStyle = '#111'; ctx.fillRect(hero.face > 0 ? 4 : -9, -28, 5, 5); // eye
+  if (hero.slash > 0) {
+    ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(hero.face * 18, -18, 36, hero.face > 0 ? -1.1 : 2.0, hero.face > 0 ? 0.9 : 4.2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Shockwave rings & Sparks
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i]; r.r += 3.5; r.life--;
+    ctx.strokeStyle = `rgba(250,204,21,${r.life / 16})`; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    if (r.life <= 0) rings.splice(i, 1);
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i]; s.x += s.vx; s.y += s.vy; s.vy += 0.35; s.life--;
+    ctx.fillStyle = s.c; ctx.fillRect(s.x, s.y, 4, 4);
+    if (s.life <= 0) sparks.splice(i, 1);
+  }
+  ctx.restore();
+
+  document.getElementById('gears').textContent = gearScore;
+  document.getElementById('combo').textContent = combo;
+  requestAnimationFrame(loop);
+}
+window.onload = () => requestAnimationFrame(loop);
+</script>
+</body>
+</html>
+</textarea>
+
+<script>
+const CASES = {
+  guzi: {
+    name: '流光谷盒 ATELIER GUZI',
+    beforeUrl: 'https://bestpfp.com/sites/atelier_guzi/',
+    tplId: 'tpl-guzi',
+    prompt: '做一个单文件 3D 交互 H5「流光谷盒」：在桌面摆放一块 12mm 厚度、带边缘折射与流沙颗粒物理的透明亚克力砖，以及一张支持全息彩虹偏振反光的镭射票；支持鼠标/触屏 3D 倾斜视差、流沙随重力晃动、点击抽盲袋撕开锡箔并伴随清脆 WebAudio 合成音效。',
+    visual: '原版偏 Three.js 完整材质管线；重制版采用零外部依赖纯 Canvas 10 层厚边折射 + 暗调天鹅绒展台（去紫色 AI 味）。',
+    physics: '重制版内置 220 颗金砂流沙重力粒子、液面弯月线与盲袋撕开弹性缩放，晃动或点击即触发真实流沙反馈。',
+    controls: '两边均可直接拖动/晃动体验 3D 视差；点击右下角「撕开盲袋抽新谷」可切换 4 套典藏配色并触发 WebAudio 撕膜与亚克力脆响。',
+  },
+  roadrash: {
+    name: '暴力摩托 95 Road Rash',
+    beforeUrl: 'https://bestpfp.com/sites/road_rash_95/',
+    tplId: 'tpl-roadrash',
+    prompt: '做一个单文件复古像素竞速格斗 H5《暴力摩托 95》：伪 3D 透视蜿蜒公路、加速氮气、左右转向超车、靠近对手可挥棍/飞踢击飞，带顿帧打击感、速度线、镜头震动与 WebAudio 引擎轰鸣和撞击音效，键盘与触屏都能立刻开玩。',
+    visual: '重制版采用暖橘落日海岸线 + 复古条纹弯道透视，去掉暗紫赛博感，高速氮气时自动叠加径向速度线。',
+    physics: '靠近对手挥棍命中时触发 4 帧顿帧（Hit-Stop）+ 镜头震动 + 飞溅火花 + 对手旋转击飞 + 自动回复氮气。',
+    controls: '支持键盘（A/D 或方向键转向、W/Shift 氮气、空格/K 挥棍）及底部触屏按钮，点击右侧画布即可立刻开打。',
+  },
+  emerald: {
+    name: '苍翠瀑谷：齿轮与炉火',
+    beforeUrl: 'https://bestpfp.com/sites/emerald-cascade/',
+    tplId: 'tpl-emerald',
+    prompt: '做一个单文件 16-bit 像素横版动作闯关 H5《苍翠瀑谷：齿轮与炉火》：操控挥剑勇者在瀑布遗迹与旋转齿轮平台上跳跃、冲刺、挥砍机关与史莱姆/傀儡敌人，带预备动作、挤压拉伸、命中顿帧、闪白与粒子飞溅，配 8-bit 复古音效，支持键盘和触屏操作。',
+    visual: '重制版采用深翡翠洞窟 + 旋转青铜大齿轮 + 动态瀑布流，高对比角色与赤红敌人一眼可辨。',
+    physics: '内置土狼时间（Coyote Time）、起跳/落地体积守恒挤压拉伸、冲刺残影、命中 3 帧顿帧 + 闪白 + 扩散冲击波。',
+    controls: '支持键盘（A/D 移动、W/空格 跳跃、J 挥砍、K/Shift 冲刺）及底部触屏键，连击不断可叠加 Combo。',
+  }
+};
+
+let currentKey = 'guzi';
+const beforeFrame = document.getElementById('before-frame');
+const afterFrame = document.getElementById('after-frame');
+const promptDisplay = document.getElementById('prompt-display');
+const beforeName = document.getElementById('before-name');
+const afterName = document.getElementById('after-name');
+const linkOpenBefore = document.getElementById('link-open-before');
+const diffVisual = document.getElementById('diff-visual');
+const diffPhysics = document.getElementById('diff-physics');
+const diffControls = document.getElementById('diff-controls');
+const stageWrap = document.getElementById('stage-wrap');
+const toast = document.getElementById('toast');
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toast.classList.remove('show'), 1800);
+}
+
+function loadCase(key) {
+  currentKey = key;
+  const c = CASES[key];
+  promptDisplay.textContent = c.prompt;
+  beforeName.textContent = c.name;
+  afterName.textContent = c.name + ' · 重制版';
+  linkOpenBefore.href = c.beforeUrl;
+  diffVisual.textContent = c.visual;
+  diffPhysics.textContent = c.physics;
+  diffControls.textContent = c.controls;
+
+  beforeFrame.src = c.beforeUrl;
+  afterFrame.srcdoc = document.getElementById(c.tplId).value.trim();
+
+  document.querySelectorAll('#case-tabs .tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.case === key);
+  });
+}
+
+document.getElementById('case-tabs').addEventListener('click', e => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  loadCase(btn.dataset.case);
+});
+
+document.getElementById('mode-group').addEventListener('click', e => {
+  const btn = e.target.closest('.mode-btn');
+  if (!btn) return;
+  const mode = btn.dataset.mode;
+  stageWrap.classList.remove('mode-before', 'mode-after');
+  if (mode === 'before') stageWrap.classList.add('mode-before');
+  if (mode === 'after') stageWrap.classList.add('mode-after');
+  document.querySelectorAll('#mode-group .mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+});
+
+document.getElementById('btn-reload-before').addEventListener('click', () => {
+  beforeFrame.src = CASES[currentKey].beforeUrl;
+  showToast('已刷新线上原版');
+});
+document.getElementById('btn-reload-after').addEventListener('click', () => {
+  afterFrame.srcdoc = document.getElementById(CASES[currentKey].tplId).value.trim();
+  showToast('已重开同提示词重制版');
+});
+
+document.getElementById('btn-copy-prompt').addEventListener('click', () => {
+  const txt = CASES[currentKey].prompt;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast('已复制当前统一 Prompt')).catch(() => fallbackCopy(txt));
+  } else {
+    fallbackCopy(txt);
+  }
+});
+function fallbackCopy(txt) {
+  const ta = document.createElement('textarea');
+  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); showToast('已复制当前统一 Prompt'); } catch (_) {}
+  ta.remove();
+}
+
+loadCase('guzi');
+</script>
+</body>
+</html>
