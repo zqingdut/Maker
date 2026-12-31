@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>荒野像素狂潮</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="../phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container"></div>
+
+    <!-- Red Screen-Edge Damage Vignette Flash -->
+    <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
+
+    <!-- Icon-First Retro Pixel UI Overlay (pointer-events: none on wrapper) -->
+    <div id="ui-overlay">
+      <!-- Top HUD Bar (icon + number only) -->
+      <div id="hud-top" class="hud-hidden">
+        <div class="hud-left pixel-panel">
+          <div class="hp-row">
+            <span class="px-icon px-icon-md" data-icon="heart" title="生命"></span>
+            <div id="hud-hp-track" class="bar-track hp-track">
+              <div id="hud-hp-fill" class="bar-fill hp-fill" style="width: 100%"></div>
+              <span id="hud-hp-text" class="bar-text pixel-num">100 / 100</span>
+            </div>
+          </div>
+          <div class="meta-row">
+            <span class="meta-chip wave-chip" title="波次">
+              <span class="px-icon px-icon-sm" data-icon="wave"></span>
+              <strong id="hud-wave" class="pixel-num stat-big accent-amber">1</strong>
+              <span id="hud-wave-timer" class="pixel-num timer-badge">22s</span>
+            </span>
+            <span class="meta-chip" title="等级">
+              <span class="px-icon px-icon-sm" data-icon="level"></span>
+              <strong id="hud-level" class="pixel-num stat-med accent-cyan">1</strong>
+            </span>
+            <span id="hud-road-buff" class="road-buff-chip hidden" title="道路加速">
+              <span class="px-icon px-icon-xs" data-icon="road"></span>
+              <span class="pixel-num">+15%</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="hud-right pixel-panel">
+          <div class="score-row">
+            <span class="meta-chip" title="分数">
+              <span class="px-icon px-icon-sm" data-icon="score"></span>
+              <strong id="hud-score" class="pixel-num stat-big accent-gold">0</strong>
+            </span>
+            <span class="meta-chip" title="击杀">
+              <span class="px-icon px-icon-sm" data-icon="kills"></span>
+              <strong id="hud-kills" class="pixel-num stat-big accent-red">0</strong>
+            </span>
+          </div>
+          <div class="score-row score-row-bottom">
+            <span class="meta-chip" title="金币">
+              <span class="px-icon px-icon-sm" data-icon="gold"></span>
+              <strong id="hud-gold" class="pixel-num stat-med accent-gold">0</strong>
+            </span>
+            <span class="meta-chip" title="最高分">
+              <span class="px-icon px-icon-sm" data-icon="highscore"></span>
+              <strong id="hud-highscore" class="pixel-num stat-med">0</strong>
+            </span>
+            <div class="hud-actions">
+              <button id="btn-mute" class="pixel-icon-btn icon-only-btn" type="button" title="音效 (M)" aria-label="切换音效">
+                <span class="px-icon px-icon-sm" data-icon="soundOn"></span>
+              </button>
+              <button id="btn-pause" class="pixel-icon-btn pause-btn icon-only-btn" type="button" title="暂停 (P/ESC)" aria-label="暂停游戏">
+                <span class="px-icon px-icon-sm" data-icon="pause"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Center Wave Alert & Boss HP Bar -->
+      <div id="banner-layer">
+        <div id="wave-banner" class="pixel-banner hidden">
+          <span id="wave-banner-icon" class="px-icon px-icon-sm" data-icon="wave"></span>
+          <span id="wave-banner-text">第 1 波</span>
+        </div>
+        <div id="boss-bar-wrap" class="pixel-panel boss-panel hidden">
+          <div class="boss-header">
+            <span class="boss-title-group">
+              <span class="px-icon px-icon-sm" data-icon="boss"></span>
+              <span id="boss-name">荒野炎魔</span>
+            </span>
+            <span id="boss-hp-text" class="pixel-num boss-hp-num">1100 / 1100</span>
+          </div>
+          <div class="bar-track boss-track">
+            <div id="boss-hp-fill" class="bar-fill boss-fill" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom XP Bar (icon + bar/numbers only) -->
+      <div id="hud-bottom" class="hud-hidden">
+        <div class="xp-panel pixel-panel-thin">
+          <span class="px-icon px-icon-sm" data-icon="xp" title="经验"></span>
+          <div class="bar-track xp-track">
+            <div id="hud-xp-fill" class="bar-fill xp-fill" style="width: 0%"></div>
+            <span id="hud-xp-text" class="bar-text pixel-num">0 / 10</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Title Screen Overlay (icon + short labels) -->
+      <div id="screen-title" class="modal-backdrop title-backdrop">
+        <div class="title-card pixel-frame">
+          <h1 class="game-title">荒野像素狂潮</h1>
+          <div class="title-stats">
+            <div class="title-stat-box">
+              <span class="px-icon px-icon-md" data-icon="highscore"></span>
+              <div class="title-stat-text">
+                <span class="stat-k">最高</span>
+                <span id="title-highscore" class="stat-v pixel-num accent-gold">0</span>
+              </div>
+            </div>
+            <div class="title-stat-box">
+              <span class="px-icon px-icon-md" data-icon="boss"></span>
+              <div class="title-stat-text">
+                <span class="stat-k">首领</span>
+                <span class="stat-v accent-red">每5波</span>
+              </div>
+            </div>
+          </div>
+          <div class="title-controls-hint">
+            <span class="hint-chip">
+              <span class="px-icon px-icon-sm" data-icon="dpad"></span>
+              <span>移动</span>
+            </span>
+            <span class="hint-chip">
+              <span class="px-icon px-icon-sm" data-icon="touch"></span>
+              <span>摇杆</span>
+            </span>
+            <span class="hint-chip">
+              <span class="px-icon px-icon-sm" data-icon="auto"></span>
+              <span>自动</span>
+            </span>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-start" class="pixel-btn primary-btn btn-with-icon" type="button" aria-label="开始游戏">
+              <span class="px-icon px-icon-md" data-icon="play"></span>
+              <span>开始</span>
+            </button>
+            <button id="btn-codex-title" class="pixel-btn secondary-btn btn-with-icon" type="button">
+              <span class="px-icon px-icon-md" data-icon="codex"></span>
+              <span>图鉴</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level-Up 3-Choice Modal -->
+      <div id="screen-levelup" class="modal-backdrop hidden">
+        <div class="levelup-container pixel-frame">
+          <div class="levelup-header">
+            <div class="modal-title-row">
+              <span class="px-icon px-icon-lg" data-icon="level"></span>
+              <h2 class="modal-title">升级强化</h2>
+              <span class="levelup-keys">
+                <span class="key-pill pixel-num">1</span>
+                <span class="key-pill pixel-num">2</span>
+                <span class="key-pill pixel-num">3</span>
+              </span>
+            </div>
+          </div>
+          <div id="upgrade-cards" class="upgrade-grid"></div>
+        </div>
+      </div>
+
+      <!-- Pause Modal -->
+      <div id="screen-pause" class="modal-backdrop hidden">
+        <div class="pause-card pixel-frame">
+          <div class="modal-title-row">
+            <span class="px-icon px-icon-lg" data-icon="pause"></span>
+            <h2 class="modal-title">暂停</h2>
+          </div>
+          <div class="pause-stats">
+            <div class="pause-stat" title="波次">
+              <span class="px-icon px-icon-sm" data-icon="wave"></span>
+              <strong id="pause-wave" class="pixel-num accent-amber">1</strong>
+            </div>
+            <div class="pause-stat" title="击杀">
+              <span class="px-icon px-icon-sm" data-icon="kills"></span>
+              <strong id="pause-kills" class="pixel-num accent-red">0</strong>
+            </div>
+            <div class="pause-stat" title="分数">
+              <span class="px-icon px-icon-sm" data-icon="score"></span>
+              <strong id="pause-score" class="pixel-num accent-gold">0</strong>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-resume" class="pixel-btn primary-btn btn-with-icon" type="button">
+              <span class="px-icon px-icon-md" data-icon="play"></span>
+              <span>继续</span>
+            </button>
+            <button id="btn-codex-pause" class="pixel-btn secondary-btn btn-with-icon" type="button">
+              <span class="px-icon px-icon-md" data-icon="codex"></span>
+              <span>图鉴</span>
+            </button>
+            <button id="btn-restart-pause" class="pixel-btn secondary-btn btn-with-icon" type="button">
+              <span class="px-icon px-icon-md" data-icon="restart"></span>
+              <span>重开</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Skill Codex Modal (技能图鉴) -->
+      <div id="screen-codex" class="modal-backdrop hidden">
+        <div class="codex-card pixel-frame">
+          <div class="codex-header">
+            <div class="modal-title-row">
+              <span class="px-icon px-icon-md" data-icon="codex"></span>
+              <h2 class="modal-title">技能图鉴</h2>
+            </div>
+            <button id="btn-codex-close" class="pixel-icon-btn icon-only-btn" type="button" title="关闭 (ESC)" aria-label="关闭图鉴">
+              <span class="px-icon px-icon-sm" data-icon="close"></span>
+            </button>
+          </div>
+          <div id="codex-list" class="codex-list"></div>
+          <div class="modal-actions">
+            <button id="btn-codex-back" class="pixel-btn secondary-btn btn-with-icon" type="button">
+              <span class="px-icon px-icon-sm" data-icon="close"></span>
+              <span>返回</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Modal -->
+      <div id="screen-gameover" class="modal-backdrop hidden">
+        <div class="gameover-card pixel-frame">
+          <div id="new-record-badge" class="record-badge hidden">
+            <span class="px-icon px-icon-xs" data-icon="highscore"></span>
+            <span>新纪录</span>
+          </div>
+          <div class="modal-title-row">
+            <span class="px-icon px-icon-lg" data-icon="kills"></span>
+            <h2 class="modal-title gameover-title">战败</h2>
+          </div>
+          <div class="gameover-stats">
+            <div class="go-stat">
+              <span class="go-stat-head"><span class="px-icon px-icon-sm" data-icon="wave"></span><span>波次</span></span>
+              <strong id="go-wave" class="pixel-num accent-amber">1</strong>
+            </div>
+            <div class="go-stat">
+              <span class="go-stat-head"><span class="px-icon px-icon-sm" data-icon="kills"></span><span>击杀</span></span>
+              <strong id="go-kills" class="pixel-num accent-red">0</strong>
+            </div>
+            <div class="go-stat">
+              <span class="go-stat-head"><span class="px-icon px-icon-sm" data-icon="gold"></span><span>金币</span></span>
+              <strong id="go-gold" class="pixel-num accent-gold">0</strong>
+            </div>
+            <div class="go-stat">
+              <span class="go-stat-head"><span class="px-icon px-icon-sm" data-icon="score"></span><span>分数</span></span>
+              <strong id="go-score" class="pixel-num accent-cyan">0</strong>
+            </div>
+            <div class="go-stat go-stat-wide">
+              <span class="go-stat-head"><span class="px-icon px-icon-sm" data-icon="highscore"></span><span>最高</span></span>
+              <strong id="go-highscore" class="pixel-num accent-gold">0</strong>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-restart" class="pixel-btn primary-btn btn-with-icon" type="button">
+              <span class="px-icon px-icon-md" data-icon="restart"></span>
+              <span>重开</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -5,6 +5,62 @@
 (function () {
   const HUB_WORKS = [
     {
+      id: 'wild-pixel',
+      num: '00',
+      title: '荒野像素狂潮 · WILD PIXEL RUSH',
+      subtitle: '幸存者刷怪：走位、升级、每 5 波迎战首领的像素荒野生存战',
+      meta: 'SURVIVOR ROGUELITE // PHASER HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'game/wild-pixel/',
+      date: '2026-12-31',
+      year: '2026-12-31',
+      svg: 'grid'
+    },
+    {
+      id: 'neon-table',
+      num: '00',
+      title: '霓虹牌桌 · NEON TABLE TACTICS',
+      subtitle: '复古卡牌肉鸽：组牌、盲注、牌桌博弈',
+      meta: 'CARD ROGUELIKE // PHASER HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'game/neon-table/',
+      date: '2026-12-31',
+      year: '2026-12-31',
+      svg: 'grid'
+    },
+    {
+      id: 'dew-farm',
+      num: '00',
+      title: '晨露小农庄 · DEW FARM',
+      subtitle: '翻土播种浇水收获，12 种作物与任务告示板的像素农场',
+      meta: 'PIXEL FARMING // PHASER HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'game/dew-farm/',
+      date: '2026-12-31',
+      year: '2026-12-31',
+      svg: 'grid'
+    },
+    {
+      id: 'pixel-summit',
+      num: '00',
+      title: '像素山顶大冒险 · PIXEL SUMMIT',
+      subtitle: '青色兜帽小剑士登山顶，3 颗心与检查点重生的像素平台跳跃',
+      meta: 'PLATFORMER // PHASER HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'game/pixel-summit/',
+      date: '2026-12-31',
+      year: '2026-12-31',
+      svg: 'grid'
+    },
+    {
       id: 'tide-lighthouse',
       num: '00',
       title: '潮汐灯塔 · TIDELIGHT',

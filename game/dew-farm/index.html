@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>晨露小农庄</title>
+  <script src="../touch-gamepad.js" crossorigin="anonymous"></script>
+  <script src="../phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Silkscreen';
+      src: url('assets/fonts/Silkscreen-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Silkscreen';
+      src: url('assets/fonts/Silkscreen-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --font-ui: 'Silkscreen', 'WenQuanYi Zen Hei', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      --cream: #fbf4e2;
+      --parchment: #f4e6c8;
+      --parchment-dark: #e6d1a7;
+      --wood-light: #b97d4b;
+      --wood-mid: #8b552e;
+      --wood-dark: #543118;
+      --ink: #341d0d;
+      --ink-soft: #5f3d23;
+      --sage: #7aa867;
+      --sage-dark: #567d46;
+      --gold: #e9a825;
+      --coral: #d96b52;
+      --sky: #6daec8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #87b36b;
+      font-family: var(--font-ui);
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+
+    /* Pixel-art icon helpers */
+    .px-icon {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      object-fit: contain;
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+    .px-16 { width: 16px; height: 16px; }
+    .px-18 { width: 18px; height: 18px; }
+    .px-20 { width: 20px; height: 20px; }
+    .px-24 { width: 24px; height: 24px; }
+    .px-28 { width: 28px; height: 28px; }
+    .px-32 { width: 32px; height: 32px; }
+    .px-40 { width: 40px; height: 40px; }
+    .px-44 { width: 44px; height: 44px; }
+
+    /* Overlay Root */
+    #overlay-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .pixel-panel {
+      background: var(--cream);
+      border: 3px solid var(--wood-dark);
+      box-shadow:
+        inset 0 0 0 3px var(--parchment-dark),
+        0 4px 0 rgba(54, 30, 14, 0.35);
+      border-radius: 8px;
+      pointer-events: auto;
+    }
+
+    .pixel-btn {
+      font-family: var(--font-ui);
+      background: var(--parchment);
+      color: var(--ink);
+      border: 3px solid var(--wood-dark);
+      box-shadow:
+        inset 0 -3px 0 var(--parchment-dark),
+        0 3px 0 rgba(54, 30, 14, 0.32);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      line-height: 1.15;
+      position: relative;
+      white-space: nowrap;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .pixel-btn:hover:not(:disabled) {
+      background: #fff8e8;
+      transform: translateY(-1px);
+    }
+
+    .pixel-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: inset 0 2px 0 var(--parchment-dark);
+    }
+
+    .pixel-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .pixel-btn.primary {
+      background: #88bc6e;
+      color: #1a2d10;
+      box-shadow:
+        inset 0 -3px 0 #66974f,
+        0 3px 0 rgba(42, 59, 25, 0.38);
+    }
+
+    .pixel-btn.primary:hover:not(:disabled) {
+      background: #98ca7d;
+    }
+
+    .pixel-btn.warm {
+      background: #f4be58;
+      color: #422407;
+      box-shadow:
+        inset 0 -3px 0 #d5962c,
+        0 3px 0 rgba(70, 40, 9, 0.35);
+    }
+
+    .pixel-btn.warm:hover:not(:disabled) {
+      background: #fbd075;
+    }
+
+    .pixel-btn.small {
+      padding: 4px 9px;
+      font-size: 13px;
+      gap: 4px;
+    }
+
+    .pixel-btn.icon-only {
+      padding: 7px 9px;
+    }
+
+    .badge-dot {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #e24c3b;
+      border: 2px solid #fff6df;
+      display: none;
+    }
+
+    .badge-dot.visible {
+      display: block;
+    }
+
+    /* Top HUD Row */
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-width: min(370px, 60vw);
+    }
+
+    .hud-status {
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hud-chips-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      border: 2px solid var(--wood-dark);
+      background: var(--parchment);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .stat-chip.season-spring { background: #f8d2db; color: #6c243a; }
+    .stat-chip.season-summer { background: #cce89d; color: #2b4c14; }
+    .stat-chip.season-autumn { background: #f5ca8a; color: #5b310a; }
+    .stat-chip.season-winter { background: #cfeaf5; color: #1f4860; }
+
+    .stat-chip.gold-chip {
+      background: #fff3cf;
+      border-color: #c98f28;
+      color: #7c4402;
+      font-size: 15px;
+    }
+
+    .stat-chip.seed-chip {
+      background: #e1f2d2;
+      border-color: #6b914c;
+      color: #264d12;
+    }
+
+    .stamina-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .stamina-track {
+      flex: 1;
+      height: 13px;
+      background: #dfd0b0;
+      border: 2px solid var(--wood-dark);
+      border-radius: 4px;
+      overflow: hidden;
+      min-width: 100px;
+    }
+
+    .stamina-fill {
+      height: 100%;
+      width: 100%;
+      background: #76b85c;
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+
+    /* Compact Icon Quest Tracker */
+    .hud-quest-tracker {
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(251, 244, 226, 0.94);
+    }
+
+    .tracker-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .tracker-prog {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .tracker-rewards {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #f4e6c8;
+      border: 1.5px solid #c5a16a;
+      font-size: 12px;
+      font-weight: 700;
+      color: #7c4402;
+    }
+
+    .hud-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
+      pointer-events: none;
+    }
+
+    .hud-actions .pixel-btn {
+      pointer-events: auto;
+    }
+
+    /* Center Toast Banner */
+    #toast-banner {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(54, 30, 14, 0.94);
+      color: #fff6df;
+      border: 2px solid #f0d7a7;
+      border-radius: 7px;
+      padding: 7px 15px;
+      font-size: 14px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 35;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom Hotbar & Context Info */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .info-strip {
+      background: rgba(52, 29, 13, 0.9);
+      color: #fff5dc;
+      border: 2px solid #e6c993;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+      max-width: min(720px, 94vw);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .info-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    #hud-hotbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 8px;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .hotbar-divider {
+      width: 3px;
+      height: 44px;
+      background: var(--parchment-dark);
+      border-radius: 2px;
+      flex-shrink: 0;
+      margin: 0 2px;
+    }
+
+    .hotbar-slot {
+      position: relative;
+      width: 60px;
+      height: 64px;
+      flex: 0 0 60px;
+      background: var(--parchment);
+      border: 2px solid var(--wood-mid);
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 2px 2px;
+      transition: transform 0.08s ease, background 0.1s ease;
+    }
+
+    .hotbar-slot:hover {
+      background: #fff7e2;
+    }
+
+    .hotbar-slot.active {
+      background: #fff3c8;
+      border: 3px solid #d97a1f;
+      box-shadow: 0 0 0 2px #ffe89e inset;
+      transform: translateY(-3px);
+    }
+
+    .hotbar-slot.kind-seed {
+      background: #f0f6de;
+    }
+
+    .hotbar-slot.kind-seed.active {
+      background: #fff3c8;
+    }
+
+    .hotbar-slot.kind-crop {
+      background: #faeedc;
+    }
+
+    .hotbar-slot img.slot-main-icon {
+      width: 34px;
+      height: 34px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      object-fit: contain;
+    }
+
+    .hotbar-slot .slot-key {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .hotbar-slot .slot-count {
+      position: absolute;
+      top: 2px;
+      right: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      background: #6b411c;
+      padding: 0 4px;
+      border-radius: 4px;
+      line-height: 1.25;
+    }
+
+    .hotbar-slot.kind-seed .slot-count {
+      background: #3d7527;
+    }
+
+    .hotbar-slot .slot-seed-badge {
+      position: absolute;
+      bottom: 16px;
+      left: 3px;
+      width: 14px;
+      height: 14px;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 1px 0 rgba(52, 29, 13, 0.55));
+    }
+
+    .hotbar-slot .slot-name {
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ink);
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(45, 34, 18, 0.34);
+      pointer-events: auto;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .title-card {
+      width: min(440px, 94vw);
+      max-height: calc(100dvh - 20px);
+      overflow-y: auto;
+      padding: 22px 24px 18px;
+      text-align: center;
+      background: var(--cream);
+      border: 4px solid var(--wood-dark);
+      box-shadow:
+        inset 0 0 0 4px var(--parchment-dark),
+        0 10px 28px rgba(38, 22, 10, 0.48);
+      border-radius: 10px;
+    }
+
+    .title-seasons-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 6px;
+      background: var(--parchment);
+      border: 2px solid var(--wood-mid);
+      margin-bottom: 6px;
+    }
+
+    .title-card h1 {
+      margin: 6px 0 12px;
+      font-size: clamp(30px, 5vw, 40px);
+      color: var(--wood-dark);
+      letter-spacing: 2px;
+      text-shadow: 2px 2px 0 #e6d1a7;
+    }
+
+    .title-icons-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .title-flow-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: var(--parchment);
+      border: 2px solid var(--parchment-dark);
+    }
+
+    .flow-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .flow-arrow {
+      color: var(--wood-light);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .title-cta-group {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .title-cta-group .pixel-btn {
+      min-width: 148px;
+      padding: 11px 20px;
+      font-size: 17px;
+    }
+
+    .title-keys-row {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 2px dashed var(--parchment-dark);
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .key-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      background: var(--parchment);
+      border: 1.5px solid var(--parchment-dark);
+      border-radius: 5px;
+      padding: 2px 7px;
+    }
+
+    .key-cap {
+      background: #fff8e6;
+      border: 1.5px solid var(--wood-mid);
+      border-radius: 3px;
+      padding: 0 4px;
+      color: var(--wood-dark);
+      font-size: 11px;
+    }
+
+    /* Modals (Shop, Quests, Guide) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(42, 26, 12, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(760px, 96vw);
+      max-height: min(88dvh, 660px);
+      display: flex;
+      flex-direction: column;
+      padding: 14px 16px;
+      background: var(--cream);
+      border: 4px solid var(--wood-dark);
+      box-shadow:
+        inset 0 0 0 3px var(--parchment-dark),
+        0 10px 26px rgba(34, 19, 8, 0.5);
+      border-radius: 10px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--parchment-dark);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 20px;
+      color: var(--wood-dark);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .modal-tabs {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-body {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 9px;
+    }
+
+    .shop-item {
+      background: var(--parchment);
+      border: 2px solid var(--wood-mid);
+      border-radius: 8px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .shop-item.off-season {
+      opacity: 0.72;
+      background: #ece0c7;
+    }
+
+    .shop-icon-box {
+      width: 50px;
+      height: 50px;
+      flex-shrink: 0;
+      background: #fff9ec;
+      border: 2px solid var(--parchment-dark);
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .shop-item-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .shop-item-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      color: var(--ink);
+    }
+
+    .shop-item-stats {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .mini-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: #fbf4e2;
+      border: 1.5px solid #d9c095;
+      border-radius: 4px;
+      padding: 1px 4px;
+      white-space: nowrap;
+    }
+
+    .mini-stat.regrow {
+      background: #e3f4d1;
+      border-color: #79a658;
+      color: #274f13;
+    }
+
+    .mini-stat.owned {
+      background: #f5ebd2;
+      border-color: #b7945d;
+      color: #5a3818;
+    }
+
+    .shop-item-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    /* Quest List */
+    .quest-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .quest-card {
+      background: var(--parchment);
+      border: 2px solid var(--wood-mid);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .quest-card.completed {
+      background: #e9f2dc;
+      border-color: #6b914c;
+      opacity: 0.85;
+    }
+
+    .quest-card-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .quest-card-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .quest-card-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .quest-rewards-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .quest-progress-bar {
+      height: 10px;
+      background: #dfd0b0;
+      border: 2px solid var(--wood-dark);
+      border-radius: 4px;
+      overflow: hidden;
+      max-width: 240px;
+    }
+
+    .quest-progress-fill {
+      height: 100%;
+      background: #76b85c;
+      transition: width 0.2s ease;
+    }
+
+    /* Help & Codex */
+    .help-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 10px;
+    }
+
+    .help-box {
+      background: var(--parchment);
+      border: 2px solid var(--wood-mid);
+      border-radius: 8px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .help-box-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .help-chips {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Sleep / Day-End Settlement Curtain */
+    #sleep-curtain {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(35, 25, 16, 0.88);
+      color: #fbf4e2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    #sleep-curtain.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sleep-card {
+      background: var(--cream);
+      color: var(--ink);
+      border: 4px solid var(--wood-dark);
+      box-shadow:
+        inset 0 0 0 3px var(--parchment-dark),
+        0 10px 28px rgba(0, 0, 0, 0.55);
+      border-radius: 10px;
+      padding: 18px 26px;
+      min-width: min(320px, 90vw);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    #sleep-title {
+      margin: 0;
+      font-size: 22px;
+      color: var(--wood-dark);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #sleep-stats {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 760px) {
+      #overlay-root {
+        padding: 8px 10px;
+      }
+      .hud-status {
+        padding: 6px 8px;
+        gap: 5px;
+      }
+      .stat-chip {
+        font-size: 12px;
+        padding: 2px 6px;
+        gap: 4px;
+      }
+      .stat-chip.gold-chip {
+        font-size: 13px;
+      }
+      .stamina-wrap {
+        font-size: 12px;
+      }
+      .stamina-track {
+        height: 11px;
+        min-width: 70px;
+      }
+      .hud-quest-tracker {
+        padding: 5px 8px;
+      }
+      .pixel-btn {
+        padding: 6px 9px;
+        font-size: 12px;
+        gap: 4px;
+      }
+      .hotbar-slot {
+        width: 52px;
+        height: 56px;
+        flex: 0 0 52px;
+      }
+      .hotbar-slot img.slot-main-icon {
+        width: 28px;
+        height: 28px;
+      }
+      .hotbar-slot .slot-name {
+        font-size: 10px;
+      }
+      .info-strip {
+        font-size: 12px;
+        padding: 4px 9px;
+        gap: 7px;
+      }
+      .shop-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="overlay-root">
+    <div class="hud-top" id="hud-top" style="display: none;">
+      <div class="hud-left-col">
+        <div class="pixel-panel hud-status">
+          <div class="hud-chips-row">
+            <span class="stat-chip season-spring" id="hud-season">
+              <img class="px-icon px-18" id="hud-season-icon" src="assets/sprites/icons/ui_spring.png" alt="春">
+              <span id="hud-season-text">春</span>
+            </span>
+            <span class="stat-chip">
+              <img class="px-icon px-18" src="assets/sprites/icons/ui_calendar.png" alt="日期">
+              <span id="hud-day">1年 1/10</span>
+            </span>
+            <span class="stat-chip gold-chip">
+              <img class="px-icon px-18" src="assets/sprites/icons/coin.png" alt="金币">
+              <span id="hud-gold">150</span>
+            </span>
+            <span class="stat-chip seed-chip">
+              <img class="px-icon px-18" src="assets/sprites/icons/seed.png" alt="种子">
+              <span id="hud-seeds-total">8</span>
+            </span>
+          </div>
+          <div class="stamina-wrap">
+            <img class="px-icon px-18" src="assets/sprites/icons/ui_stamina.png" alt="体力">
+            <div class="stamina-track">
+              <div class="stamina-fill" id="hud-stamina-fill"></div>
+            </div>
+            <span id="hud-stamina-label">100/100</span>
+          </div>
+        </div>
+
+        <div class="pixel-panel hud-quest-tracker" id="hud-quest-tracker">
+          <div class="tracker-left" id="tracker-left"></div>
+          <button class="pixel-btn warm small" id="tracker-action-btn" type="button">查看</button>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="pixel-btn warm" id="btn-quests" type="button">
+          <img class="px-icon px-18" src="assets/sprites/icons/ui_quest.png" alt="">
+          <span>任务</span>
+          <span class="badge-dot" id="quest-badge-dot"></span>
+        </button>
+        <button class="pixel-btn warm" id="btn-shop" type="button">
+          <img class="px-icon px-18" src="assets/sprites/icons/ui_shop.png" alt="">
+          <span>集市</span>
+        </button>
+        <button class="pixel-btn primary" id="btn-sleep" type="button">
+          <img class="px-icon px-18" src="assets/sprites/icons/ui_moon.png" alt="">
+          <span>休息</span>
+        </button>
+        <button class="pixel-btn" id="btn-help" type="button">
+          <img class="px-icon px-18" src="assets/sprites/icons/ui_book.png" alt="">
+          <span>图鉴</span>
+        </button>
+        <button class="pixel-btn icon-only" id="btn-mute" type="button" title="音效">
+          <img class="px-icon px-20" id="btn-mute-icon" src="assets/sprites/icons/ui_sound_on.png" alt="音效">
+        </button>
+      </div>
+    </div>
+
+    <div class="hud-bottom" id="hud-bottom" style="display: none;">
+      <div class="info-strip" id="info-strip"></div>
+      <div class="pixel-panel" id="hud-hotbar"></div>
+    </div>
+  </div>
+
+  <div id="toast-banner"></div>
+
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-seasons-row">
+        <img class="px-icon px-20" src="assets/sprites/icons/ui_spring.png" alt="春">
+        <img class="px-icon px-20" src="assets/sprites/icons/ui_summer.png" alt="夏">
+        <img class="px-icon px-20" src="assets/sprites/icons/ui_autumn.png" alt="秋">
+        <img class="px-icon px-20" src="assets/sprites/icons/ui_winter.png" alt="冬">
+      </div>
+      <h1>晨露小农庄</h1>
+      <div class="title-icons-row">
+        <img class="px-icon px-40" src="assets/sprites/icons/crop_radish.png" alt="萝卜">
+        <img class="px-icon px-40" src="assets/sprites/icons/crop_strawberry.png" alt="草莓">
+        <img class="px-icon px-40" src="assets/sprites/icons/crop_watermelon.png" alt="西瓜">
+        <img class="px-icon px-40" src="assets/sprites/icons/crop_pumpkin.png" alt="南瓜">
+        <img class="px-icon px-40" src="assets/sprites/icons/crop_snow_lotus.png" alt="雪莲">
+      </div>
+      <div class="title-flow-row">
+        <span class="flow-step"><img class="px-icon px-20" src="assets/sprites/icons/hoe_wood.png" alt="">翻土</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step"><img class="px-icon px-20" src="assets/sprites/icons/seed.png" alt="">播种</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step"><img class="px-icon px-20" src="assets/sprites/icons/water_wood.png" alt="">浇水</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-step"><img class="px-icon px-20" src="assets/sprites/icons/basket.png" alt="">收获</span>
+      </div>
+      <div class="title-cta-group">
+        <button class="pixel-btn primary" id="btn-start" type="button">
+          <img class="px-icon px-20" src="assets/sprites/icons/ui_field.png" alt="">
+          <span id="btn-start-label">开始耕种</span>
+        </button>
+        <button class="pixel-btn warm" id="btn-continue" type="button" style="display: none;">
+          <img class="px-icon px-20" src="assets/sprites/icons/ui_check.png" alt="">
+          <span>继续</span>
+        </button>
+      </div>
+      <div class="title-keys-row">
+        <span class="key-chip"><span class="key-cap">WASD</span> 移动</span>
+        <span class="key-chip"><span class="key-cap">空格/点击</span> 农作</span>
+        <span class="key-chip"><span class="key-cap">B</span> 集市</span>
+        <span class="key-chip"><span class="key-cap">T</span> 任务</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="shop-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>
+          <img class="px-icon px-24" src="assets/sprites/icons/ui_shop.png" alt="">
+          <span>集市</span>
+          <span class="stat-chip gold-chip">
+            <img class="px-icon px-18" src="assets/sprites/icons/coin.png" alt="">
+            <span id="shop-gold">150</span>
+          </span>
+        </h2>
+        <button class="pixel-btn small" id="btn-close-shop" type="button">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="pixel-btn primary" id="tab-buy" type="button">
+            <img class="px-icon px-18" src="assets/sprites/icons/seed.png" alt="">
+            <span>种子</span>
+          </button>
+          <button class="pixel-btn" id="tab-sell" type="button">
+            <img class="px-icon px-18" src="assets/sprites/icons/basket.png" alt="">
+            <span>出售</span>
+          </button>
+        </div>
+        <button class="pixel-btn warm" id="btn-sell-all" type="button">
+          <img class="px-icon px-18" src="assets/sprites/icons/coin.png" alt="">
+          <span>全卖</span>
+        </button>
+      </div>
+      <div class="modal-body" id="shop-body"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="quest-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>
+          <img class="px-icon px-24" src="assets/sprites/icons/ui_quest.png" alt="">
+          <span>任务</span>
+        </h2>
+        <button class="pixel-btn small" id="btn-close-quest" type="button">✕</button>
+      </div>
+      <div class="modal-body" id="quest-body" style="margin-top: 10px;"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="help-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>
+          <img class="px-icon px-24" src="assets/sprites/icons/ui_book.png" alt="">
+          <span>图鉴</span>
+        </h2>
+        <button class="pixel-btn small" id="btn-close-help" type="button">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <div style="display: flex; gap: 8px;">
+          <button class="pixel-btn primary" id="help-tab-guide" type="button">
+            <img class="px-icon px-18" src="assets/sprites/icons/ui_field.png" alt="">
+            <span>玩法</span>
+          </button>
+          <button class="pixel-btn" id="help-tab-crops" type="button">
+            <img class="px-icon px-18" src="assets/sprites/icons/crop_radish.png" alt="">
+            <span>作物</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body" id="help-body"></div>
+    </div>
+  </div>
+
+  <div id="sleep-curtain">
+    <div class="sleep-card">
+      <h2 id="sleep-title">
+        <img class="px-icon px-28" src="assets/sprites/icons/ui_moon.png" alt="">
+        <span>休息</span>
+      </h2>
+      <div id="sleep-stats"></div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
