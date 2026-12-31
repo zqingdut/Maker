@@ -5,6 +5,48 @@
 (function () {
   const HUB_WORKS = [
     {
+      id: 'tide-lighthouse',
+      num: '00',
+      title: '潮汐灯塔 · TIDELIGHT',
+      subtitle: '旋转部署折光镜片引导圣光，守卫四座失落群岛击退噬光兽与深渊首领的光路塔防',
+      meta: 'LIGHT-PATH TOWER DEFENSE // PHASER HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'game/tide-lighthouse/',
+      date: '2026-12-31',
+      year: '2026-12-31',
+      svg: 'grid'
+    },
+    {
+      id: 'yunling-archery-quest',
+      num: '00',
+      title: '三消英雄传 · 云岭守门',
+      subtitle: '消除五色宝石充能英雄元素绝技，杀怪赚金币升级山门守军的三消技能塔防',
+      meta: 'MATCH-3 HERO TOWER DEFENSE // HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'game/yunling-archery-quest/',
+      date: '2026-12-31',
+      year: '2026-12-31',
+      svg: 'grid'
+    },
+    {
+      id: 'macaron-snake-escape',
+      num: '00',
+      title: '蛇蛇大逃亡 · MACARON SNAKE ESCAPE',
+      subtitle: '点击小蛇沿朝向滑出棋盘的 100% 可解谜题，奶油甜品屋主题与皮肤收集',
+      meta: 'SLIDING SNAKE PUZZLE // PHASER HTML5',
+      cat: 'game',
+      catLabel: 'GAMES',
+      featured: true,
+      url: 'game/macaron-snake-escape/',
+      date: '2026-12-31',
+      year: '2026-12-31',
+      svg: 'grid'
+    },
+    {
       id: 'works-before-after-lab',
       num: '00',
       title: '同提示词重制对比实验室 · BEFORE/AFTER LAB',

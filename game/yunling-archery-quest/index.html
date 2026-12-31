@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="portrait">
+  <title>三消英雄传 · 云岭守门</title>
+  
+  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/", "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"}}</script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #1e1612;
+      --wood-dark: #2c1e16;
+      --wood-mid: #473022;
+      --wood-light: #6d4a34;
+      --bronze: #c89742;
+      --bronze-bright: #f2c86b;
+      --jade: #1e6262;
+      --jade-bright: #2e918d;
+      --crimson: #b8332a;
+      --parchment: #f4e6cc;
+      --ink: #271a12;
+      --font-main: 'LilitaOne', 'WenQuanYi Zen Hei', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, #3a2b22 0%, #19120e 100%);
+      color: var(--parchment);
+      font-family: var(--font-main);
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      overflow: hidden;
+    }
+
+    .side-wing {
+      display: none;
+      flex: 1 1 0;
+      max-width: 315px;
+      min-width: 210px;
+      padding: 12px 14px;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 4;
+      pointer-events: auto;
+    }
+
+    @media (min-width: 920px) {
+      .side-wing {
+        display: flex;
+      }
+    }
+
+    .wing-panel {
+      background: linear-gradient(180deg, rgba(38, 25, 19, 0.74) 0%, rgba(22, 15, 11, 0.80) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(200, 151, 66, 0.65);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 224, 160, 0.2);
+    }
+
+    .wing-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--bronze-bright);
+      letter-spacing: 0.5px;
+      margin: 0 0 8px 0;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(200, 151, 66, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Full-Viewport 3D Battlefield behind all UI */
+    #battle-zone {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #7ab0c9;
+      z-index: 0;
+    }
+
+    #battle-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #battle-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    #fx-overlay-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #stage-column {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: transparent;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 4;
+    }
+
+    #top-hud {
+      flex: 0 0 auto;
+      position: relative;
+      padding: 7px 8px 3px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    #battle-window {
+      position: relative;
+      flex: 1 1 0;
+      min-height: 150px;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(28, 18, 13, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(200, 151, 66, 0.78);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--parchment);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+      white-space: nowrap;
+    }
+
+    .hud-gold-pill {
+      border-color: #ffe066;
+      background: linear-gradient(180deg, rgba(66, 46, 18, 0.85), rgba(40, 27, 10, 0.88));
+      color: #ffe36e;
+    }
+
+    button {
+      touch-action: manipulation;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(93, 62, 44, 0.88) 0%, rgba(58, 37, 25, 0.9) 100%);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(200, 151, 66, 0.78);
+      border-radius: 8px;
+      color: var(--parchment);
+      font-family: var(--font-main);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .hud-btn:hover { filter: brightness(1.15); }
+    .hud-btn:active { transform: scale(0.95); }
+
+    #battle-banner {
+      position: absolute;
+      top: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, rgba(145, 25, 20, 0.92), rgba(184, 51, 42, 0.95), rgba(145, 25, 20, 0.92));
+      border: 1.5px solid #ffd27d;
+      border-radius: 8px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff6dc;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      display: none;
+      z-index: 8;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    /* Projected Enemy & Troop Tags */
+    .enemy-tag, .troop-tag {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .enemy-name-row, .troop-name-row {
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff8ea;
+      text-shadow: 0 1px 3px #000, 0 0 5px #000;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+
+    .enemy-hp-track, .troop-hp-track {
+      width: 46px;
+      height: 5px;
+      background: rgba(15, 10, 8, 0.88);
+      border: 1px solid rgba(255, 224, 150, 0.55);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .troop-hp-track {
+      width: 40px;
+      height: 4px;
+      border-color: rgba(130, 245, 175, 0.65);
+    }
+
+    .enemy-hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #d8372c, #f46e42);
+      transition: width 0.12s linear;
+    }
+
+    .troop-hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #27a864, #6ef2a4);
+      transition: width 0.12s linear;
+    }
+
+    .enemy-shield-fill {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, #64b8ff, #bfe5ff);
+      opacity: 0.85;
+    }
+
+    .enemy-telegraph {
+      width: 52px;
+      height: 3.5px;
+      background: rgba(0, 0, 0, 0.65);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .enemy-telegraph-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f3b23a, #ff3d2e);
+    }
+
+    .enemy-statuses {
+      display: flex;
+      gap: 3px;
+      font-size: 9px;
+      font-weight: 700;
+    }
+
+    .status-chip {
+      padding: 0 3px;
+      border-radius: 3px;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+
+    .float-dmg {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-weight: 800;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.92), 0 0 2px #000;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 7;
+    }
+
+    /* Bottom Translucent Command & Match-3 Dock */
+    #command-dock {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 0 8px 6px 8px;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* Mid Hero & Ultimate Divider Bar */
+    #divider-bar {
+      position: relative;
+      flex: 0 0 auto;
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(58, 38, 26, 0.72) 0%, rgba(30, 20, 14, 0.78) 100%);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(212, 162, 76, 0.72);
+      border-radius: 10px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+    }
+
+    .hero-hp-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .bar-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--parchment);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(18, 11, 8, 0.78);
+      border: 1px solid rgba(200, 151, 66, 0.7);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #278852, #4cd278);
+      transition: width 0.16s ease-out;
+    }
+
+    #btn-ultimate {
+      flex: 0 0 auto;
+      position: relative;
+      min-width: 118px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1.5px solid #9568c9;
+      background: linear-gradient(180deg, rgba(60, 36, 88, 0.88) 0%, rgba(36, 21, 54, 0.92) 100%);
+      color: #f3e6ff;
+      font-family: var(--font-main);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    #btn-ultimate.ready {
+      border-color: #ffd866;
+      background: linear-gradient(180deg, #8e42d6 0%, #4e1f85 100%);
+      box-shadow: 0 0 16px rgba(196, 114, 255, 0.75);
+      animation: ultPulse 1.1s infinite alternate;
+    }
+
+    #btn-ultimate:active { transform: scale(0.95); }
+
+    @keyframes ultPulse {
+      from { transform: scale(1); filter: brightness(1); }
+      to { transform: scale(1.03); filter: brightness(1.18); }
+    }
+
+    @keyframes energyHitFlash {
+      0% { filter: brightness(1.7); transform: scale(1.05); }
+      100% { filter: brightness(1); transform: scale(1); }
+    }
+
+    .energy-hit {
+      animation: energyHitFlash 0.24s ease-out;
+    }
+
+    .ult-meter {
+      width: 100%;
+      height: 4px;
+      background: rgba(0, 0, 0, 0.45);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .ult-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #a855f7, #f472b6, #fde047);
+      transition: width 0.15s ease-out;
+    }
+
+    /* Hero Skill Charge Bar (4 Elemental Skills charged by Match-3) */
+    #skill-bar {
+      flex: 0 0 auto;
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      padding: 4px 6px;
+      background: rgba(24, 16, 11, 0.66);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(200, 151, 66, 0.45);
+      border-radius: 10px;
+    }
+
+    .skill-slot {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 3px 5px;
+      border-radius: 7px;
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(16, 11, 8, 0.64);
+      color: var(--parchment);
+      font-family: var(--font-main);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .skill-slot.ready {
+      border-color: #ffe37a;
+      box-shadow: 0 0 10px rgba(255, 224, 102, 0.55);
+    }
+
+    .skill-slot.casting {
+      border-color: #fff;
+      filter: brightness(1.35);
+      transform: scale(1.04);
+    }
+
+    .skill-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      white-space: nowrap;
+    }
+
+    .skill-meter {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .skill-fill {
+      height: 100%;
+      transition: width 0.14s ease-out;
+    }
+
+    /* Garrison Troop Gold Upgrade Bar */
+    #garrison-bar {
+      flex: 0 0 auto;
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      padding: 4px 6px;
+      background: rgba(26, 17, 12, 0.66);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(200, 151, 66, 0.48);
+      border-radius: 10px;
+    }
+
+    .troop-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 3px 6px;
+      border-radius: 7px;
+      border: 1.5px solid rgba(200, 151, 66, 0.55);
+      background: linear-gradient(180deg, rgba(67, 46, 32, 0.78) 0%, rgba(44, 30, 21, 0.82) 100%);
+      color: var(--parchment);
+      font-family: var(--font-main);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, filter 0.15s ease;
+    }
+
+    .troop-btn.affordable {
+      border-color: #ffd84d;
+      background: linear-gradient(180deg, rgba(92, 64, 34, 0.88) 0%, rgba(61, 40, 20, 0.92) 100%);
+      box-shadow: 0 0 8px rgba(255, 216, 77, 0.35);
+    }
+
+    .troop-btn.affordable:hover {
+      filter: brightness(1.12);
+    }
+
+    .troop-btn:active {
+      transform: scale(0.96);
+    }
+
+    .troop-btn.locked {
+      opacity: 0.78;
+    }
+
+    .troop-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.18;
+      min-width: 0;
+    }
+
+    .troop-cost-pill {
+      flex: 0 0 auto;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 216, 77, 0.45);
+      color: #c8b490;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .troop-btn.affordable .troop-cost-pill {
+      background: #a36a08;
+      border-color: #ffe77a;
+      color: #fff8d6;
+    }
+
+    /* Bottom: Translucent Floating 7x7 Match-3 Board */
+    #board-zone {
+      position: relative;
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      background: transparent;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    #board-frame {
+      position: relative;
+      pointer-events: auto;
+      padding: 5px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(24, 16, 12, 0.30) 0%, rgba(14, 10, 7, 0.42) 100%);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      border: 2px solid rgba(224, 176, 92, 0.74);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 228, 165, 0.28);
+    }
+
+    #board-canvas {
+      display: block;
+      touch-action: none;
+      border-radius: 8px;
+      background: transparent;
+    }
+
+    #board-subbar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(20, 14, 10, 0.62);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(200, 151, 66, 0.34);
+      font-size: 10px;
+      color: #e8d8bc;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .elem-legend-mini {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .dot-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 1px 4px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 9.5px;
+      white-space: nowrap;
+    }
+
+    /* Overlays & Modals */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 12, 9, 0.72);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    #title-screen {
+      background: linear-gradient(180deg, rgba(18, 12, 9, 0.04) 0%, rgba(18, 12, 9, 0.28) 54%, rgba(18, 12, 9, 0.82) 100%);
+      backdrop-filter: none;
+      align-items: flex-end;
+      padding-bottom: 28px;
+    }
+
+    .scroll-card {
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(180deg, #3c281c 0%, #261912 100%);
+      border: 2.5px solid var(--bronze);
+      border-radius: 16px;
+      padding: 18px 16px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 232, 178, 0.28);
+      text-align: center;
+      color: var(--parchment);
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .title-emblem {
+      display: inline-block;
+      padding: 4px 14px;
+      background: var(--crimson);
+      border: 1.5px solid var(--bronze-bright);
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff4d8;
+      margin-bottom: 8px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: 36px;
+      line-height: 1.15;
+      color: var(--bronze-bright);
+      text-shadow: 0 3px 0 #4d1912, 0 6px 14px rgba(0, 0, 0, 0.85);
+      letter-spacing: 2px;
+    }
+
+    .game-subtitle {
+      margin: 6px 0 14px 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #ebd7b8;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 26px;
+      border-radius: 12px;
+      border: 2px solid #ffe08a;
+      background: linear-gradient(180deg, #d84232 0%, #9b2219 100%);
+      color: #fff7e6;
+      font-family: var(--font-main);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover { filter: brightness(1.12); }
+    .cta-btn:active { transform: scale(0.96); }
+
+    .cta-secondary {
+      background: linear-gradient(180deg, #277471 0%, #174b4a 100%);
+      border-color: #8fe0da;
+      font-size: 15px;
+      padding: 10px 18px;
+    }
+
+    .upgrade-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+      text-align: left;
+    }
+
+    .upgrade-card {
+      background: linear-gradient(180deg, #4f3626 0%, #312117 100%);
+      border: 2px solid var(--bronze);
+      border-radius: 12px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, filter 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .upgrade-card:hover {
+      transform: translateY(-2px);
+      border-color: #ffe38f;
+      filter: brightness(1.1);
+    }
+
+    .upgrade-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffe7a8;
+    }
+
+    .rarity-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid currentColor;
+    }
+
+    .upgrade-desc {
+      font-size: 13px;
+      color: #f4e8d2;
+      line-height: 1.4;
+    }
+
+    .upgrade-meta {
+      font-size: 11px;
+      color: #c9b28f;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .synergy-hint {
+      color: #8cf0b4;
+      font-weight: 700;
+    }
+
+    .elem-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .elem-row:last-child { border-bottom: none; }
+
+    .elem-icon-sm {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+    }
+
+    .node-choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .active-mod-chip {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(200, 151, 66, 0.45);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    @media (max-width: 919px) {
+      .mobile-only-btn { display: inline-flex; }
+    }
+    @media (min-width: 920px) {
+      .mobile-only-btn { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Full-Viewport 3D Low-Poly Battlefield -->
+    <section id="battle-zone">
+      <canvas id="battle-canvas"></canvas>
+      <div id="battle-overlay"></div>
+    </section>
+
+    <!-- Full-Viewport Screen-Space Energy Link FX Canvas -->
+    <canvas id="fx-overlay-canvas"></canvas>
+
+    <!-- Left Wing (Desktop) -->
+    <aside class="side-wing" id="wing-left">
+      <div class="wing-panel">
+        <h3 class="wing-title"><span>守山神射手 · 石弦</span><span id="wing-stage-badge">山门危机</span></h3>
+        <div id="wing-hero-stats" style="font-size: 12px; line-height: 1.6; color: #ebd7b8;"></div>
+      </div>
+      <div class="wing-panel">
+        <h3 class="wing-title"><span>三消充能 · 英雄技能</span><span>5元素</span></h3>
+        <div id="wing-elem-guide"></div>
+      </div>
+    </aside>
+
+    <!-- Center Transparent Stage Overlay -->
+    <main id="stage-column">
+      <div id="top-hud">
+        <div class="hud-pill" id="hud-stage">山门前哨 | 波次 1/2</div>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <div class="hud-pill hud-gold-pill" id="hud-gold">💰 25</div>
+          <div class="hud-pill" id="hud-score">战功 0</div>
+          <button class="hud-btn mobile-only-btn" id="btn-guide" title="图鉴与强化">图鉴</button>
+          <button class="hud-btn" id="btn-mute" title="音效开关">♪开</button>
+          <button class="hud-btn" id="btn-pause" title="暂停">暂停</button>
+        </div>
+      </div>
+
+      <!-- Open Upper 3D Action Window (clicks pass through to #battle-canvas) -->
+      <div id="battle-window">
+        <div id="battle-banner"></div>
+      </div>
+
+      <!-- Bottom Floating Translucent Command Dock + 7x7 Board -->
+      <div id="command-dock">
+        <!-- DIVIDER: Hero HP + Ultimate Skill -->
+        <section id="divider-bar">
+          <div class="hero-hp-wrap">
+            <div class="bar-label-row">
+              <span>石弦 生命</span>
+              <span id="hud-hp-text">320 / 320</span>
+            </div>
+            <div class="bar-track">
+              <div class="hp-fill" id="hud-hp-fill" style="width:100%"></div>
+            </div>
+            <div id="hud-buff-line" style="font-size:10px; color:#f2c86b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              三消充能英雄技能 · 杀怪得金币升级山门守军
+            </div>
+          </div>
+
+          <button id="btn-ultimate" type="button">
+            <span id="ult-label">奥义·守山之志 (0%)</span>
+            <div class="ult-meter"><div class="ult-fill" id="ult-fill" style="width:0%"></div></div>
+          </button>
+        </section>
+
+        <!-- HERO SKILLS BAR (Charged & Triggered by Match-3) -->
+        <section id="skill-bar"></section>
+
+        <!-- GARRISON TROOPS BAR (Defend Gate & Upgrade with Gold) -->
+        <section id="garrison-bar"></section>
+
+        <!-- BOTTOM: Translucent 7x7 Gem Grid -->
+        <section id="board-zone">
+          <div id="board-frame">
+            <canvas id="board-canvas"></canvas>
+          </div>
+          <div id="board-subbar">
+            <div class="elem-legend-mini">
+              <span class="dot-chip" style="color:#ff7b61;">🔥火·炎陨</span>
+              <span class="dot-chip" style="color:#69e38c;">🍃林·穿云</span>
+              <span class="dot-chip" style="color:#6ad1ff;">❄️霜·冰封</span>
+              <span class="dot-chip" style="color:#ffd859;">⚡雷·神雷</span>
+              <span class="dot-chip" style="color:#d68eff;">🪷灵·奥义</span>
+            </div>
+            <span id="hud-combo" style="font-weight:700; color:#ffd866; white-space:nowrap;">连击 x1</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- TITLE OVERLAY -->
+      <div class="modal-backdrop open" id="title-screen">
+        <div class="scroll-card">
+          <div class="title-emblem">云岭奇幻 · 三消技能塔防</div>
+          <h1 class="game-title">三消英雄传</h1>
+          <p class="game-subtitle">
+            山门三军驻守阵前，石弦弯弓自射！<br>
+            消除五色宝石仅充能并触发<b>英雄元素绝技</b>，击杀妖兽赚取金币升级山门守军！
+          </p>
+          <button class="cta-btn" id="btn-start" type="button">开始守门出征</button>
+          <div id="title-best" style="font-size:12px; color:#d7c29e; margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <!-- UPGRADE MODAL -->
+      <div class="modal-backdrop" id="upgrade-modal">
+        <div class="scroll-card">
+          <div class="title-emblem" style="background:#1e6262;">战斗胜利 · 灵脉赐福</div>
+          <h2 style="margin:0; font-size:22px; color:#f2c86b;">三选一强化</h2>
+          <p style="margin:4px 0 0 0; font-size:12px; color:#d7c29e;">强化石弦元素绝技或山门驻守兵团</p>
+          <div class="upgrade-grid" id="upgrade-list"></div>
+        </div>
+      </div>
+
+      <!-- BRANCHING ROUTE MODAL -->
+      <div class="modal-backdrop" id="route-modal">
+        <div class="scroll-card">
+          <div class="title-emblem" style="background:#6d4a34;">云岭行军图 · 路线抉择</div>
+          <h2 style="margin:0; font-size:22px; color:#f2c86b;">选择下一处关卡</h2>
+          <p style="margin:4px 0 0 0; font-size:12px; color:#d7c29e;">权衡休整回复或挑战强敌</p>
+          <div class="node-choice-list" id="route-list"></div>
+        </div>
+      </div>
+
+      <!-- PAUSE / GUIDE MODAL -->
+      <div class="modal-backdrop" id="pause-modal">
+        <div class="scroll-card">
+          <h2 id="pause-title" style="margin:0 0 8px 0; font-size:22px; color:#f2c86b;">战局暂停</h2>
+          <div id="pause-body" style="text-align:left; font-size:13px; line-height:1.55; margin-bottom:14px;"></div>
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button class="cta-btn cta-secondary" id="btn-resume">继续战斗</button>
+            <button class="cta-btn" id="btn-restart-pause" style="font-size:15px; padding:10px 18px;">重新开始</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENDGAME MODAL -->
+      <div class="modal-backdrop" id="end-modal">
+        <div class="scroll-card">
+          <div class="title-emblem" id="end-badge">云岭战报</div>
+          <h2 id="end-title" style="margin:4px 0; font-size:28px; color:#f2c86b;">凯旋归来</h2>
+          <p id="end-desc" style="margin:6px 0 12px 0; font-size:13px; color:#ebd7b8;"></p>
+          <div id="end-stats" style="background:rgba(0,0,0,0.32); border:1px solid rgba(200,151,66,0.4); border-radius:10px; padding:10px; font-size:13px; line-height:1.7; margin-bottom:14px;"></div>
+          <button class="cta-btn" id="btn-play-again">再战一局</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Wing (Desktop) -->
+    <aside class="side-wing" id="wing-right">
+      <div class="wing-panel">
+        <h3 class="wing-title"><span>山门守军兵营</span><span id="wing-gold-badge" style="color:#ffe066;">💰 25</span></h3>
+        <div id="wing-troops" style="font-size:12px; line-height:1.55;"></div>
+      </div>
+      <div class="wing-panel">
+        <h3 class="wing-title"><span>山门危机 · 征途</span><span id="wing-node-progress">0/4</span></h3>
+        <div id="wing-route-map" style="font-size:12px; line-height:1.5;"></div>
+      </div>
+      <div class="wing-panel" style="max-height:240px; overflow-y:auto;">
+        <h3 class="wing-title"><span>已获强化</span><span id="wing-mod-count">0</span></h3>
+        <div id="wing-mod-list" style="font-size:12px; color:#d7c2a2;">尚未获得局内强化</div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (function () {
+      window.__pfAppReady = false;
+      window.__pfPendingStart = false;
+      var btn = document.getElementById('btn-start');
+      var bestEl = document.getElementById('title-best');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          if (window.__pfAppReady) return;
+          window.__pfPendingStart = true;
+          btn.textContent = '正在加载战场…';
+        });
+      }
+      window.setTimeout(function () {
+        if (!window.__pfAppReady && bestEl && !bestEl.textContent) {
+          bestEl.textContent = '战场资源加载较慢，请稍候或刷新重试';
+        }
+      }, 12000);
+    })();
+  </script>
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

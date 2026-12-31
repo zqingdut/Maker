@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>潮汐灯塔 | TIDELIGHT</title>
+  <style>
+    @font-face {
+      font-family: 'SpectralTitle';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpectralBody';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      --font-display: 'SpectralTitle', 'WenQuanYi Zen Hei', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --font-body: 'SpectralBody', 'WenQuanYi Zen Hei', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --bg-deep: #070d1c;
+      --gold-bright: #ffd36e;
+      --gold-warm: #e6a947;
+      --gold-border: rgba(240, 188, 92, 0.55);
+      --cyan-frost: #6ee7ff;
+      --crimson-burst: #ff7058;
+      --text-main: #f7eed6;
+      --text-sub: #b8c6dc;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-body);
+    }
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    #game-root canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* Diegetic Overlay Container */
+    #ui-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow-y: auto;
+      z-index: 20;
+    }
+    .overlay-panel {
+      pointer-events: auto;
+      position: relative;
+      margin: auto;
+      max-width: min(920px, 95vw);
+      background: linear-gradient(165deg, rgba(16, 29, 54, 0.95), rgba(8, 15, 30, 0.97));
+      border: 2px solid var(--gold-border);
+      border-radius: 16px;
+      box-shadow:
+        6px 10px 0 rgba(3, 7, 16, 0.72),
+        0 20px 55px rgba(0, 0, 0, 0.78),
+        inset 0 1px 0 rgba(255, 224, 150, 0.28),
+        0 0 36px rgba(240, 180, 75, 0.16);
+      padding: clamp(14px, 2.4vw, 28px);
+      text-align: center;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .overlay-panel.hidden {
+      display: none;
+    }
+
+    @media (max-height: 500px) {
+      .overlay-panel {
+        padding: 10px 16px;
+      }
+      .title-hero {
+        gap: 6px !important;
+      }
+      .title-portrait {
+        width: 52px !important;
+        height: 52px !important;
+      }
+      .game-title {
+        font-size: 26px !important;
+      }
+      .title-desc {
+        font-size: 12px !important;
+        line-height: 1.4 !important;
+      }
+      .tip-pill {
+        font-size: 11px !important;
+        padding: 3px 8px !important;
+      }
+      .beacon-btn {
+        padding: 8px 22px !important;
+        font-size: 14px !important;
+      }
+    }
+
+    /* Title Plaque */
+    .title-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 11px;
+      max-width: min(650px, 94vw);
+    }
+    .title-mascot-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+    .title-portrait {
+      width: clamp(66px, 11vw, 102px);
+      height: clamp(66px, 11vw, 102px);
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,0.65));
+    }
+    .title-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(240, 188, 92, 0.14);
+      border: 1px solid rgba(240, 188, 92, 0.45);
+      color: var(--gold-bright);
+      font-size: 13px;
+      letter-spacing: 1.5px;
+    }
+    .game-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(30px, 5vw, 48px);
+      line-height: 1.15;
+      color: var(--gold-bright);
+      text-shadow: 0 3px 14px rgba(255, 196, 80, 0.35), 0 2px 4px rgba(0,0,0,0.85);
+      letter-spacing: 3px;
+    }
+    .game-subtitle {
+      margin: -4px 0 2px;
+      font-family: var(--font-display);
+      font-size: clamp(12px, 1.8vw, 15px);
+      letter-spacing: 3px;
+      color: #9eb7d8;
+    }
+    .title-desc {
+      margin: 0;
+      font-size: clamp(13px, 1.8vw, 15.5px);
+      line-height: 1.58;
+      color: var(--text-sub);
+      max-width: 520px;
+    }
+    .title-tips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .tip-pill {
+      font-size: 12.5px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(170, 200, 240, 0.24);
+      color: #dce7f7;
+    }
+    .best-record {
+      font-size: 13px;
+      color: var(--gold-warm);
+      min-height: 18px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 2px;
+    }
+
+    /* Tactile Paper-Cut Brass Button */
+    .beacon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      border: 2px solid #ffe094;
+      border-radius: 12px;
+      padding: 11px 30px;
+      font-family: var(--font-display);
+      font-size: clamp(15px, 2.1vw, 19px);
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #1c1205;
+      background: linear-gradient(180deg, #ffdf82 0%, #e59c34 100%);
+      box-shadow: 0 6px 20px rgba(240, 168, 55, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+    }
+    .beacon-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow: 0 8px 26px rgba(255, 195, 80, 0.48), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+    }
+    .beacon-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+    .beacon-btn-secondary {
+      pointer-events: auto;
+      cursor: pointer;
+      border: 1.5px solid rgba(130, 185, 240, 0.55);
+      border-radius: 12px;
+      padding: 11px 24px;
+      font-family: var(--font-display);
+      font-size: clamp(14px, 1.9vw, 17px);
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #e2eeff;
+      background: linear-gradient(180deg, rgba(35, 58, 98, 0.95) 0%, rgba(18, 32, 60, 0.98) 100%);
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(200, 225, 255, 0.25);
+      transition: transform 0.12s ease, border-color 0.12s ease, filter 0.12s ease;
+    }
+    .beacon-btn-secondary:hover {
+      transform: translateY(-2px);
+      border-color: var(--gold-bright);
+      filter: brightness(1.1);
+    }
+
+    /* Island Selection Panel (群岛海图) */
+    .island-panel {
+      width: min(920px, 95vw);
+    }
+    .island-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0 16px;
+    }
+    .island-card {
+      pointer-events: auto;
+      cursor: pointer;
+      position: relative;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      text-align: left;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(240, 188, 92, 0.42);
+      background: linear-gradient(168deg, rgba(24, 42, 74, 0.94), rgba(11, 21, 42, 0.98));
+      color: var(--text-main);
+      box-shadow:
+        4px 6px 0 rgba(4, 9, 20, 0.72),
+        inset 1px 1px 0 rgba(255, 238, 194, 0.24);
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .island-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--gold-bright);
+      box-shadow: 5px 8px 0 rgba(4, 9, 20, 0.8), 0 10px 24px rgba(255, 204, 100, 0.22);
+    }
+    .island-thumb-wrap {
+      position: relative;
+      flex-shrink: 0;
+      width: 112px;
+      height: 78px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 212, 118, 0.48);
+      background: #081224;
+    }
+    .island-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .island-boss-badge {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(10, 18, 36, 0.9);
+      border: 1px solid rgba(255, 210, 110, 0.65);
+      padding: 2px;
+      object-fit: contain;
+    }
+    .island-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .island-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .island-name {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 17px;
+      color: #fff2cc;
+    }
+    .island-stars {
+      font-size: 12px;
+      color: #ffd36e;
+      letter-spacing: 1px;
+    }
+    .island-sub {
+      font-size: 12px;
+      color: #8fd6ff;
+      font-weight: 700;
+    }
+    .island-desc {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #c2d1e8;
+    }
+    .island-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+      align-items: center;
+    }
+    .island-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(180, 210, 245, 0.25);
+      color: #dce9fa;
+    }
+    .island-pill.cleared {
+      background: rgba(110, 235, 160, 0.16);
+      border-color: rgba(120, 245, 175, 0.55);
+      color: #a9f9c5;
+      font-weight: 700;
+    }
+    @media (max-width: 720px) {
+      .island-grid {
+        grid-template-columns: 1fr;
+      }
+      .island-thumb-wrap {
+        width: 88px;
+        height: 68px;
+      }
+    }
+
+    /* Upgrade Modal (三选一强化 · 纸雕圣光卡片) */
+    .upgrade-panel {
+      width: min(900px, 95vw);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 210, 110, 0.16) 0%, rgba(16, 29, 54, 0) 58%),
+        linear-gradient(168deg, rgba(19, 34, 62, 0.96), rgba(9, 17, 34, 0.98));
+      border: 2px solid rgba(255, 212, 118, 0.65);
+    }
+    .modal-header {
+      margin: 0 0 4px;
+      font-family: var(--font-display);
+      font-size: clamp(20px, 3vw, 27px);
+      color: var(--gold-bright);
+      letter-spacing: 2px;
+      text-shadow: 0 2px 12px rgba(255, 198, 86, 0.4), 0 2px 3px rgba(0, 0, 0, 0.85);
+    }
+    .modal-sub {
+      margin: 0 0 10px;
+      font-size: clamp(12.5px, 1.8vw, 14.5px);
+      color: #d6e2f5;
+    }
+    .upgrade-build-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 0 0 14px;
+      min-height: 0;
+    }
+    .upgrade-build-bar:empty {
+      display: none;
+    }
+    .build-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      padding: 3px 9px 3px 5px;
+      border-radius: 999px;
+      background: rgba(255, 210, 110, 0.12);
+      border: 1px solid rgba(255, 210, 110, 0.35);
+      color: #ffe7ad;
+    }
+    .build-chip img {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      object-fit: contain;
+    }
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .upgrade-card {
+      pointer-events: auto;
+      cursor: pointer;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      padding: 16px 14px 14px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(246, 200, 108, 0.5);
+      background:
+        radial-gradient(circle at 50% 22%, rgba(255, 218, 128, 0.14) 0%, transparent 62%),
+        linear-gradient(172deg, rgba(28, 48, 84, 0.95), rgba(13, 24, 46, 0.98));
+      color: var(--text-main);
+      text-align: center;
+      box-shadow:
+        4px 6px 0 rgba(4, 9, 20, 0.72),
+        0 12px 24px rgba(0, 0, 0, 0.45),
+        inset 1px 1.5px 0 rgba(255, 240, 200, 0.32),
+        inset -1.5px -2.5px 0 rgba(5, 10, 22, 0.52);
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .upgrade-card.card-frost {
+      border-color: rgba(110, 231, 255, 0.55);
+      background:
+        radial-gradient(circle at 50% 22%, rgba(110, 231, 255, 0.15) 0%, transparent 62%),
+        linear-gradient(172deg, rgba(22, 49, 82, 0.95), rgba(11, 24, 46, 0.98));
+    }
+    .upgrade-card.card-burst {
+      border-color: rgba(255, 126, 94, 0.56);
+      background:
+        radial-gradient(circle at 50% 22%, rgba(255, 122, 84, 0.15) 0%, transparent 62%),
+        linear-gradient(172deg, rgba(44, 34, 62, 0.95), rgba(18, 19, 38, 0.98));
+    }
+    .upgrade-card.card-beacon {
+      border-color: rgba(152, 238, 174, 0.52);
+      background:
+        radial-gradient(circle at 50% 22%, rgba(160, 242, 178, 0.14) 0%, transparent 62%),
+        linear-gradient(172deg, rgba(24, 52, 72, 0.95), rgba(11, 25, 42, 0.98));
+    }
+    .upgrade-card.card-skill {
+      border-color: rgba(212, 160, 255, 0.58);
+      background:
+        radial-gradient(circle at 50% 22%, rgba(204, 148, 255, 0.16) 0%, transparent 62%),
+        linear-gradient(172deg, rgba(38, 34, 76, 0.95), rgba(15, 18, 42, 0.98));
+    }
+    .upgrade-card.rarity-epic {
+      box-shadow:
+        4px 6px 0 rgba(4, 9, 20, 0.78),
+        0 0 22px rgba(255, 202, 88, 0.24),
+        inset 1px 1.5px 0 rgba(255, 244, 210, 0.45);
+    }
+    .upgrade-card:hover,
+    .upgrade-card:focus-visible {
+      outline: none;
+      transform: translateY(-4px);
+      border-color: var(--gold-bright);
+      filter: brightness(1.06);
+      box-shadow:
+        6px 10px 0 rgba(4, 9, 20, 0.78),
+        0 16px 32px rgba(255, 198, 86, 0.28),
+        inset 1px 1.5px 0 rgba(255, 248, 224, 0.48),
+        0 0 22px rgba(255, 212, 112, 0.25);
+    }
+    .upgrade-card:active {
+      transform: translateY(1px) scale(0.985);
+    }
+    .upgrade-rarity {
+      position: absolute;
+      top: 9px;
+      right: 10px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+    .rarity-badge-common { background: rgba(150, 175, 210, 0.18); color: #cbdcf2; border: 1px solid rgba(150, 175, 210, 0.4); }
+    .rarity-badge-rare { background: rgba(95, 210, 255, 0.2); color: #90ebff; border: 1px solid rgba(100, 220, 255, 0.5); }
+    .rarity-badge-epic { background: rgba(255, 198, 72, 0.24); color: #ffe38e; border: 1px solid rgba(255, 212, 100, 0.65); }
+
+    .upgrade-icon {
+      flex-shrink: 0;
+      width: 74px;
+      height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(44, 72, 118, 0.9), rgba(10, 18, 36, 0.95));
+      box-shadow:
+        2px 4px 0 rgba(3, 7, 16, 0.65),
+        0 0 20px rgba(255, 206, 102, 0.22);
+      margin-top: 2px;
+    }
+    .upgrade-icon img {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+    }
+    .upgrade-card-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+    .upgrade-tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 5px;
+    }
+    .upgrade-tag {
+      font-size: 11px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .upgrade-stat-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 240, 196, 0.1);
+      border: 1px solid rgba(255, 224, 150, 0.35);
+      color: #ffebb8;
+    }
+    .tag-lens { background: rgba(255, 200, 90, 0.2); color: #ffe08a; border: 1px solid rgba(255, 208, 108, 0.48); }
+    .tag-frost { background: rgba(110, 231, 255, 0.18); color: #94f0ff; border: 1px solid rgba(110, 231, 255, 0.48); }
+    .tag-burst { background: rgba(255, 112, 88, 0.2); color: #ffa694; border: 1px solid rgba(255, 126, 98, 0.48); }
+    .tag-beacon { background: rgba(145, 235, 165, 0.18); color: #a8f8ba; border: 1px solid rgba(155, 240, 175, 0.46); }
+    .tag-skill { background: rgba(208, 150, 255, 0.2); color: #ebc7ff; border: 1px solid rgba(212, 160, 255, 0.52); }
+
+    .upgrade-title {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 700;
+      color: #fff3d2;
+      line-height: 1.3;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+    .upgrade-desc {
+      margin: 0;
+      font-size: 12.8px;
+      line-height: 1.46;
+      color: #c5d4ea;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+    .upgrade-cta {
+      margin-top: auto;
+      padding-top: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--gold-bright);
+      opacity: 0.92;
+    }
+    @media (max-width: 720px) {
+      .upgrade-panel {
+        padding: 14px 12px;
+      }
+      .upgrade-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .upgrade-card {
+        flex-direction: row;
+        align-items: center;
+        text-align: left;
+        padding: 12px 13px;
+        gap: 12px;
+        min-height: 80px;
+      }
+      .upgrade-card-body {
+        align-items: flex-start;
+        gap: 4px;
+      }
+      .upgrade-tag-row {
+        justify-content: flex-start;
+      }
+      .upgrade-icon {
+        width: 56px;
+        height: 56px;
+      }
+      .upgrade-icon img {
+        width: 54px;
+        height: 54px;
+      }
+      .upgrade-title {
+        font-size: 15px;
+      }
+      .upgrade-desc {
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      .upgrade-cta {
+        display: none;
+      }
+    }
+
+    /* Loading Gate Panel (资源预加载界面) */
+    .loading-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: min(460px, 92vw);
+    }
+    .loading-crest {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      background: radial-gradient(circle at 38% 32%, rgba(255, 224, 132, 0.34), rgba(14, 28, 56, 0.96));
+      border: 2px solid rgba(255, 214, 118, 0.72);
+      box-shadow: 0 0 28px rgba(255, 206, 98, 0.35), inset 0 1px 0 rgba(255, 248, 224, 0.45);
+      animation: lanternPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes lanternPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 22px rgba(255, 206, 98, 0.32); }
+      50% { transform: scale(1.06); box-shadow: 0 0 36px rgba(255, 216, 116, 0.58); }
+    }
+    .loading-bar-track {
+      width: 100%;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(6, 12, 26, 0.92);
+      border: 1.5px solid rgba(240, 188, 92, 0.5);
+      padding: 2px;
+      overflow: hidden;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+    }
+    .loading-bar-fill {
+      width: 4%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #e59c34 0%, #ffe084 65%, #fff5cc 100%);
+      box-shadow: 0 0 12px rgba(255, 212, 108, 0.65);
+      transition: width 0.14s ease-out;
+    }
+    .loading-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      color: var(--text-sub);
+    }
+    .loading-pct {
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    /* End Screen */
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+    .stat-box {
+      padding: 10px 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(240, 188, 92, 0.25);
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+    .stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <div id="ui-overlay">
+      <!-- Asset Preloading Gate -->
+      <section id="loading-panel" class="overlay-panel loading-hero" aria-label="资源加载中">
+        <div class="loading-crest" aria-hidden="true">✦</div>
+        <span class="title-badge">灯火凝聚 · 资源预载</span>
+        <h1 class="game-title" style="font-size: clamp(26px, 4vw, 38px);">潮汐灯塔</h1>
+        <div class="loading-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <div class="loading-meta">
+          <span id="loading-status" aria-live="polite">正在加载群岛画卷与星光精灵...</span>
+          <span id="loading-pct" class="loading-pct">0%</span>
+        </div>
+      </section>
+
+      <!-- Title Overlay (hidden until all assets finish preloading) -->
+      <section id="title-panel" class="overlay-panel title-hero hidden" aria-label="潮汐灯塔开始界面">
+        <span class="title-badge">灯火未熄 · 群岛守望</span>
+        <div class="title-mascot-row">
+          <img class="title-portrait" src="assets/sprites/aydan.png" alt="灯火信使阿澈">
+          <div>
+            <h1 class="game-title">潮汐灯塔</h1>
+            <div class="game-subtitle">TIDELIGHT: THE LAST BEACON</div>
+          </div>
+        </div>
+        <p class="title-desc">
+          黑暗潮汐正吞噬四座失落群岛。旋转并部署折光镜片，施展阿澈的信使秘技，引导圣光击退噬光兽与深渊首领！
+        </p>
+        <div class="title-tips">
+          <span class="tip-pill">👆 点击镜片：顺时针旋转 45°</span>
+          <span class="tip-pill">✋ 拖拽镜片：调整布阵位置</span>
+          <span class="tip-pill">⚡ 1/2/3 技能：过载·脉冲·护盾</span>
+        </div>
+        <div id="best-record" class="best-record"></div>
+        <div class="btn-row">
+          <button id="start-btn" class="beacon-btn" type="button" aria-label="Start" data-testid="start">开始远征</button>
+          <button id="select-island-btn" class="beacon-btn-secondary" type="button">群岛海图 (4岛)</button>
+        </div>
+      </section>
+
+      <!-- Island Selection Modal -->
+      <section id="island-panel" class="overlay-panel island-panel hidden" aria-label="群岛海图选择">
+        <h2 class="modal-header">群岛海图 · 选择守卫海域</h2>
+        <p class="modal-sub">四座风貌迥异的失落岛屿正等待重燃，点击任意海岛即刻启航！</p>
+        <div id="island-grid" class="island-grid"></div>
+        <div class="btn-row">
+          <button id="island-back-btn" class="beacon-btn-secondary" type="button">返回封面</button>
+        </div>
+      </section>
+
+      <!-- 3-Choice Roguelite Upgrade Modal -->
+      <section id="upgrade-panel" class="overlay-panel upgrade-panel hidden" aria-label="三选一强化">
+        <h2 id="upgrade-header" class="modal-header">光能凝聚 · 三选一强化</h2>
+        <p id="upgrade-sub" class="modal-sub">波次击退！选择一项镜片或灯塔秘法强化光路</p>
+        <div id="upgrade-build-bar" class="upgrade-build-bar"></div>
+        <div id="upgrade-grid" class="upgrade-grid"></div>
+      </section>
+
+      <!-- Victory / Game Over Modal -->
+      <section id="end-panel" class="overlay-panel hidden" aria-label="结算界面">
+        <span id="end-badge" class="title-badge">岛屿重燃</span>
+        <h2 id="end-title" class="game-title" style="margin-top: 10px;">灯塔苏醒</h2>
+        <p id="end-desc" class="title-desc" style="margin: 8px auto 0;"></p>
+        <div class="end-stats">
+          <div class="stat-box">
+            <div class="stat-label">抵达波次</div>
+            <div id="stat-wave" class="stat-val">1 / 4</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">击退影兽</div>
+            <div id="stat-kills" class="stat-val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">光能积分</div>
+            <div id="stat-score" class="stat-val">0</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="next-island-btn" class="beacon-btn hidden" type="button">航向下一岛屿</button>
+          <button id="restart-btn" class="beacon-btn" type="button">再次守卫</button>
+          <button id="end-map-btn" class="beacon-btn-secondary" type="button">群岛海图</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
